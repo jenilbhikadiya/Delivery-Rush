@@ -3,6 +3,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Delivery Rush">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#0b0d12">
 <title>Delivery Rush</title>
 <meta name="description" content="A planet-wide 3D delivery career game: ride cycles, scooters, motorbikes, vans and trucks, fly cargo planes between 12 cities, with day/night, rain and a custom WebGL2 HDR engine.">
@@ -150,4 +155,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="js/props.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
+<script>
+if('serviceWorker' in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&(location.protocol==='https:'||location.hostname==='localhost'))
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
 </body></html>

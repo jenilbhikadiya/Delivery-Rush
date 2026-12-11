@@ -1,0 +1,21 @@
+{
+  "name": "delivery-rush",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Delivery Rush: a WebGL food-delivery bike game, packaged for Android and iOS with Capacitor.",
+  "scripts": {
+    "serve": "npx --yes http-server www -p 8080 -c-1",
+    "sync": "npx cap sync",
+    "android:open": "npx cap open android",
+    "android:debug": "npx cap sync android && cd android && ./gradlew assembleDebug",
+    "ios:open": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/ios": "^9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}
