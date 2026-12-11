@@ -1,26 +1,31 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Delivery Rush</title>
 <meta name="claude:search" content="A playable 3D food-delivery bike game set in a low-poly city, rendered with a hand-written WebGL engine with real-time shadows and traffic. The player accepts orders on a phone, rides to the restaurant, then delivers to the customer before the timer runs out. Touch buttons for phones and arrow keys on desktop, with a minimap and a first-person or chase camera.">
 <style>#start{z-index:5}</style>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
-html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Inter,Roboto,system-ui,sans-serif;color:#fff}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-text-size-adjust:100%;background:#000;font-family:Inter,Roboto,system-ui,sans-serif;color:#fff}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
-#hud button{pointer-events:auto}
-#topbar{position:absolute;top:14px;left:0;right:0;text-align:center}
+#hud button{pointer-events:auto;touch-action:none}
+:root{--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+#topbar{position:absolute;top:calc(14px + var(--st));left:0;right:0;text-align:center}
 #obj{font-family:"Archivo Black",Inter,sans-serif;font-size:14px;letter-spacing:.5px;text-shadow:0 2px 6px rgba(0,0,0,.7);text-transform:uppercase}
 #timer{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:20px;background:rgba(20,24,32,.55);border:1px solid rgba(255,255,255,.25);font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums}
 #timer.low{background:rgba(200,40,40,.75)}
 #dist{margin-top:5px;font:600 12px Inter,sans-serif;text-shadow:0 1px 4px #000;opacity:.95}
-#wallet{position:absolute;top:84px;left:10px;display:flex;flex-direction:column;gap:5px}
+#wallet{position:absolute;top:calc(84px + var(--st));left:calc(10px + var(--sl));display:flex;flex-direction:column;gap:5px}
 .pill{background:rgba(20,24,32,.6);border-radius:14px;padding:4px 10px;font:800 15px Inter,sans-serif;width:max-content}
 .pill.small{font:600 11px Inter,sans-serif;color:#ffd75e}
-#mini{position:absolute;top:80px;right:10px;width:96px;height:96px;border-radius:50%;border:2px solid rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.5)}
-#cam{position:absolute;top:184px;right:28px;width:60px;height:26px;border-radius:13px;border:0;background:rgba(20,24,32,.6);color:#fff;font:700 11px Inter,sans-serif}
-#offer{position:absolute;left:14px;right:14px;bottom:150px;background:#fff;color:#111;border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:translateY(140%);pointer-events:auto}
+#mini{position:absolute;top:calc(80px + var(--st));right:calc(10px + var(--sr));width:96px;height:96px;border-radius:50%;border:2px solid rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.5)}
+#cam{position:absolute;top:calc(184px + var(--st));right:calc(28px + var(--sr));width:60px;height:26px;border-radius:13px;border:0;background:rgba(20,24,32,.6);color:#fff;font:700 11px Inter,sans-serif}
+#offer{position:absolute;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(150px + var(--sb));background:#fff;color:#111;border-radius:18px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.45);transform:translateY(140%);pointer-events:auto}
 #offer .hd{display:flex;justify-content:space-between;font:800 11px Inter,sans-serif;color:#e8572a;letter-spacing:1px}
 #offer .row{display:flex;align-items:center;gap:10px;margin-top:10px}
 #offer .ico{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#ff8a3d,#e8452a);color:#fff;display:grid;place-items:center;font:900 20px "Archivo Black",sans-serif}
@@ -36,10 +41,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #prog{position:absolute;left:60px;right:60px;top:52%;text-align:center;opacity:0}
 #progtxt{font:700 14px Inter,sans-serif;text-shadow:0 2px 6px #000;margin-bottom:6px}
 #prog .bar{height:8px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden}#prog .bar i{display:block;height:100%;width:0;background:#4cd964}
-#speedo{position:absolute;left:22px;bottom:94px;width:110px;text-align:center;text-shadow:0 2px 6px #000}
+#speedo{position:absolute;left:calc(22px + var(--sl));bottom:calc(94px + var(--sb));width:110px;text-align:center;text-shadow:0 2px 6px #000}
 #speedo b{font:900 30px Inter,sans-serif;display:block;line-height:1}#speedo span{font:600 11px Inter,sans-serif;opacity:.85}
-#ctrlL,#ctrlR{position:absolute;bottom:18px;display:flex;gap:10px}
-#ctrlL{left:12px}#ctrlR{right:12px}
+#ctrlL,#ctrlR{position:absolute;bottom:calc(18px + var(--sb));display:flex;gap:10px}
+#ctrlL{left:calc(12px + var(--sl))}#ctrlR{right:calc(12px + var(--sr))}
 .cb{width:62px;height:62px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(20,24,32,.35);color:#fff;font:800 12px Inter,sans-serif}
 .cb.on{background:rgba(255,255,255,.55);color:#111}
 #bG,#bB{border-radius:16px;width:58px;height:76px}
@@ -55,7 +60,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #end .stats b{display:block;font:900 20px Inter,sans-serif;color:#fff}
 #end .tags{margin-top:18px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:330px}
 #end .tags span{border:1px solid rgba(255,255,255,.6);border-radius:12px;padding:3px 9px;font:600 11px Inter,sans-serif;background:rgba(0,0,0,.3)}
-#start{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);padding:14px 36px;border-radius:30px;border:0;background:#ffc531;color:#111;font:900 18px Inter,sans-serif;letter-spacing:1px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#start{position:fixed;left:50%;bottom:calc(16% + var(--sb));transform:translateX(-50%);padding:14px 36px;border-radius:30px;border:0;background:#ffc531;color:#111;font:900 18px Inter,sans-serif;letter-spacing:1px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 </style></head>
 <body>
 <canvas id="c"></canvas>
@@ -374,8 +379,14 @@ function updGame(dt){
    else{G.state='done';G.cash+=G.pay;G.orders++;G.doneAt=G.t;G.lastTime=G.t-G.deliveryStart;toast('+₹'+G.pay+'<small>★★★★★  Delivered on time!</small>');ev('delivered');if(!DEMO)G.nextOffer=G.t+3,G.state='idle'}}}}
 // ---------------- input ----------------
 const keys={};addEventListener('keydown',e=>{keys[e.key]=1;if(e.key==='c')G.camTPgoal^=1;if(e.key===' '||e.key==='Enter')accept()});addEventListener('keyup',e=>keys[e.key]=0);
-const touch={};for(const[id,k]of[['bL','L'],['bR','R'],['bG','G'],['bB','B']]){const b=$(id);const on=e=>{e.preventDefault();touch[k]=1},off=e=>{e.preventDefault();touch[k]=0};
- b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off)}
+const touch={};for(const[id,k]of[['bL','L'],['bR','R'],['bG','G'],['bB','B']]){const b=$(id);const on=e=>{e.preventDefault();touch[k]=1;try{b.setPointerCapture(e.pointerId)}catch(_){}},off=e=>{e.preventDefault();touch[k]=0};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)}
+// mobile shell: no long-press menu, no scroll/zoom gestures, release controls when the app is backgrounded
+addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const k in touch)touch[k]=0});
+cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>location.reload());
 $('accept').onclick=accept;$('cam').onclick=()=>G.camTPgoal^=1;
 function updPlayer(dt){let thr=0,brk=0,st=0;
  if(G.auto&&G.route.length&&(G.state==='pickup'||G.state==='deliver')){
