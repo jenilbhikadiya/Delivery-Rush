@@ -262,7 +262,7 @@ function worldUniforms(VP, LVP, eye, refl) {
   gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uEmis, 1); gl.uniform3fv(u.uTint, [1, 1, 1]); gl.uniform1f(u.uSMs, R.t.smSize);
   gl.uniform1f(u.uCarLights, LIGHT.lampsOn); gl.uniform1f(u.uBrake, 0); gl.uniform1f(u.uHdr, HDR_SCALE); gl.uniform1f(u.uReflPass, refl ? 1 : 0);
   gl.uniform1f(u.uReflOn, (!refl && R.t.reflTex && R.reflActive) ? 1 : 0);
-  gl.uniform2f(u.uRes, R.rw, R.rh);
+  gl.uniform2f(u.uRes, R.rw, R.rh); gl.uniform1f(u.uLamps, G.mode === 'city' ? 1 : 0);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.t.smTex); gl.uniform1i(u.uSM, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (!refl && R.t.reflTex) ? R.t.reflTex : null); gl.uniform1i(u.uRefl, 1);
   gl.activeTexture(gl.TEXTURE0);

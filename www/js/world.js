@@ -320,9 +320,9 @@ function generateCity(def) {
     const x = EXT / 2 + Math.cos(a) * r, z = EXT / 2 + Math.sin(a) * r;
     if (k % 3 === 0) { const w = 30 + rng() * 50; g.bx(x, 0, z, w, (25 + rng() * 110) * def.hMul, w * (.6 + rng() * .6), hex('#8d9bb0'), 1, .9); }
     else {
-      const mh = 80 + rng() * 260; const mcol = def.biome === 'desert' ? hex('#c9a77a') : snow ? hex('#dfe7ee') : hex('#5d7a55');
-      g.cone(x * 1.3 - EXT * .15, mh / 2 - 1, z * 1.3 - EXT * .15, 160 + rng() * 120, snow || mh > 250 ? 10 : 25, mh, mcol, 5, 7);
-      if (mh > 200 && !snow) g.cone(x * 1.3 - EXT * .15, mh - 20, z * 1.3 - EXT * .15, 30, 4, 40, hex('#eef2f5'), 0, 7);
+      const mh = 60 + rng() * 170; const mcol = def.biome === 'desert' ? hex('#c9a77a') : snow ? hex('#dfe7ee') : hex('#6b7f6a');
+      g.cone(x * 1.3 - EXT * .15, mh / 2 - 1, z * 1.3 - EXT * .15, 260 + rng() * 200, snow || mh > 180 ? 14 : 40, mh, mcol, 5, 9);
+      if (mh > 190 && !snow) g.cone(x * 1.3 - EXT * .15, mh - 20, z * 1.3 - EXT * .15, 30, 4, 40, hex('#eef2f5'), 0, 7);
     }
   }
   // airport south of the city

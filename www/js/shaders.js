@@ -62,7 +62,7 @@ void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=pow(max(aC,vec3(0.)
 const WORLD_FS = GLSL_COMMON + `
 in vec3 vW,vN,vC; in float vM; in vec4 vL;
 uniform vec3 uEye,uTint,uKeyDir,uKeyCol;
-uniform float uAlpha,uEmis,uSMs,uCarLights,uBrake,uHdr,uReflPass,uShadowK,uReflOn;
+uniform float uAlpha,uEmis,uSMs,uCarLights,uBrake,uHdr,uReflPass,uShadowK,uReflOn,uLamps;
 uniform highp sampler2DShadow uSM;
 uniform sampler2D uRefl;
 uniform vec2 uRes;
@@ -182,7 +182,9 @@ void main(){
   } else if(m==11){ rough=.28; refl=1.; wetK=uWet*.5;
   } else if(m==12){ // water
     alb=vec3(.02,.06,.08); rough=.04; refl=1.;
-    N=normalize(N+vec3(sin(vW.x*3.+uTime*2.)*.06,0.,cos(vW.z*3.2+uTime*1.7)*.06));
+    float wd=length(vW-uEye); float wk=smoothstep(400.,30.,wd);
+    vec2 wp=vW.xz*.35+uTime*vec2(.3,.2); vec2 wq=vW.xz*.09-uTime*vec2(.05,.08);
+    N=normalize(N+vec3(vnoise(wp)-.5+vnoise(wq)-.5,0.,vnoise(wp+7.3)-.5+vnoise(wq+3.1)-.5)*(.12*wk+.02));
   } else if(m==13){ metal=1.; rough=.32; refl=1.;
   } else if(m==14){ // sidewalk tiles
     vec2 g=fract(vW.xz/1.6); float j=step(.05,g.x)*step(.05,g.y);
@@ -244,7 +246,7 @@ void main(){
     vec3 s2; vec3 d=brdf(N,V,L,diffA,rough,F0,s2);
     col+=(d+s2)*uLC[i].rgb*att;
   }
-  if(uNight>.03) col+=streetLamps(vW,N,V,diffA,rough,F0)*smoothstep(.03,.4,uNight);
+  if(uNight>.03&&uLamps>.5) col+=streetLamps(vW,N,V,diffA,rough,F0)*smoothstep(.03,.4,uNight);
   col+=emis+alb*uFlash*.6;
   col=applyFog(col,vW,uEye);
   o=vec4(col*uHdr,uAlpha);

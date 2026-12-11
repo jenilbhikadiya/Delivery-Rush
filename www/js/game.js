@@ -1,0 +1,520 @@
+"use strict";
+// ============================================================================
+// Delivery Rush — career, orders, contracts, garage, world map, HUD, input,
+// main loop and the ?demo=1 cinematic director.
+// ============================================================================
+const RANK_TITLES = [[1, 'Rookie'], [5, 'Rider'], [12, 'Courier'], [20, 'Pro Courier'], [30, 'Expert'], [45, 'Elite'], [60, 'Master'], [80, 'Grandmaster'], [100, 'Legend'], [150, 'Mythic'], [250, 'Immortal']];
+const xpNeed = r => Math.round(60 + 22 * r + .9 * r * r);
+const rankTitle = r => { let t = ''; for (const [k, n] of RANK_TITLES) if (r >= k) t = n; return t; };
+const UPGRADES = [
+  { id: 'engine', name: 'Engine', desc: '+7% top speed' }, { id: 'accel', name: 'Acceleration', desc: '+10% acceleration' },
+  { id: 'handling', name: 'Handling', desc: '+6% steering' }, { id: 'brakes', name: 'Brakes', desc: '+10% braking' },
+  { id: 'battery', name: 'Boost Battery', desc: '+35% boost capacity' }, { id: 'lights', name: 'LED Headlights', desc: 'Brighter night vision', max: 1 },
+  { id: 'bag', name: 'Thermal Bag', desc: '+8% time, +5% tips' },
+];
+const PAINTS = ['#2d3e50', '#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#16a085', '#2980b9', '#8e44ad', '#ecf0f1', '#111111', '#ff4fa3', '#7fdbff'];
+const TIERCOST = { cycle: .3, scooter: .6, moto: 1, van: 1.8, truck: 3, plane: 4 };
+
+const G = {
+  t: 0, mode: 'menu', state: 'idle', cash: 500, xp: 0, rank: 1, orders: 0, ratingSum: 0, ratingN: 0, veh: 'scooter', owned: ['cycle', 'scooter'], upg: {},
+  city: 'chaipur', visited: ['chaipur'], contracts: [], ach: [], stats: { deliveries: 0, dist: 0, crashes: 0, earned: 0, perfect: 0, night: 0, rain: 0, air: 0, play: 0, bestStreak: 0 },
+  streak: 0, settings: { quality: 'auto', sound: 1, time: 'auto', weather: 'auto', cam: 0, bright: 1 }, paint: '#2d3e50', jacket: '#1f9d55',
+  timer: 0, route: [], wp: 0, target: null, dwell: 0, toastT: -9, offerT: -9, order: null, offer: null, camTP: 0, camTPgoal: 0, auto: DEMO, legStart: 0, nextOffer: 0, events: [], cashShown: null,
+  xpGain(n) { this.xp += n; while (this.xp >= xpNeed(this.rank)) { this.xp -= xpNeed(this.rank); this.rank++; onRankUp(); } }
+};
+const ev = n => G.events.push({ t: +G.t.toFixed(3), n });
+function save() {
+  if (DEMO) return;
+  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : G.veh, owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
+}
+function loadSave() {
+  const s = Store.load(); if (!s) return;
+  for (const k of ['cash', 'xp', 'rank', 'orders', 'ratingSum', 'ratingN', 'veh', 'owned', 'upg', 'city', 'visited', 'contracts', 'ach', 'paint', 'jacket']) if (s[k] !== undefined) G[k] = s[k];
+  Object.assign(G.stats, s.stats || {}); Object.assign(G.settings, s.settings || {}); if (s.tod !== undefined) W.tod = s.tod;
+  if (!CITIES.find(c => c.id === G.city)) G.city = 'chaipur';
+  if (!VEH(G.veh)) G.veh = 'scooter';
+}
+const cityIdx = id => CITIES.findIndex(c => c.id === id);
+const cityMult = () => 1 + cityIdx(G.city) * .18;
+const rankMult = () => 1 + .035 * (G.rank - 1);
+const fmt = n => Math.round(n).toLocaleString('en-IN');
+const money = n => '₹' + fmt(n);
+const rating = () => G.ratingN ? G.ratingSum / G.ratingN : 5;
+
+// ---------------- city loading ----------------
+function loadCity(id, keepPlayer) {
+  const def = CITIES.find(c => c.id === id) || CITIES[0];
+  G.city = def.id; if (!G.visited.includes(def.id)) { G.visited.push(def.id); checkAch(); }
+  generateCity(def);
+  if (R.q) buildPrograms();
+  spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20);
+  if (!keepPlayer) {
+    const ap = CITY.airport;
+    Object.assign(pl, { x: ap.pickup[0] - 20, z: -20, h: Math.PI / 2 * -1, v: 0, steer: 0, lean: 0, y: 0, pitch: 0, roll: 0 });
+    pl.h = -Math.PI / 2 + Math.PI; // face north into the city
+  }
+  G.state = 'idle'; G.order = null; G.offer = null; G.target = null; G.route = []; G.nextOffer = G.t + 3;
+  CAM.ce = null; P.n = 0;
+  save();
+}
+
+// ---------------- orders ----------------
+function pickSpot(minD, from) {
+  for (let k = 0; k < 40; k++) { const s = pick(CITY.spots); if (!from || Math.hypot(s[0] - from[0], s[1] - from[1]) > minD) return s; }
+  return pick(CITY.spots);
+}
+const CUSTOMERS = ['Aarav', 'Priya', 'Kenji', 'Sofia', 'Liam', 'Amara', 'Noah', 'Yuki', 'Zara', 'Omar', 'Elena', 'Mateo', 'Ingrid', 'Kofi', 'Chloé', 'Ravi', 'Mia', 'Lucas', 'Hana', 'Diego'];
+function makeOffer() {
+  const vs = vehStats(); const def = CITY.def; const r = rnd();
+  const canAir = G.owned.includes('plane') && unlockedCities().length > 1 && G.mode === 'city';
+  let type = 'food';
+  if (canAir && r < .18) type = 'air';
+  else if (vs.maxKg >= 800 && r < .55) type = 'freight';
+  else if (vs.maxKg >= 60 && r < .6) type = 'bulk';
+  else if (vs.maxKg >= 15 && r < .35) type = 'parcel';
+  const o = { type, fresh: 100, express: G.rank >= 5 && rnd() < .22, fragile: G.rank >= 10 && rnd() < .15, cust: pick(CUSTOMERS) };
+  if (type === 'air') {
+    const opts = unlockedCities().filter(c => c.id !== G.city); const to = pick(opts);
+    o.to = to; o.kg = 2000 + ((rnd() * 18) | 0) * 1000; o.from = CITY.airport.pickup; o.rest = { name: CITY.def.name + ' Air Cargo', items: (o.kg / 1000) + ' t cargo → ' + to.name };
+    const km = geoDist(def, to); o.pay = Math.round((2500 + km * 1.4) * rankMult()); o.xp = Math.round(300 + km * .05);
+    o.pickT = Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) / 8 + 30; o.dropName = to.name + ' Airport'; o.km = km;
+  } else {
+    const rest = pick(CITY.rests);
+    o.rest = { name: rest.name, items: rest.items };
+    if (type === 'parcel') { o.rest = { name: rest.name + ' Parcels', items: 'Parcel box · ' + (8 + ((rnd() * 15) | 0)) + ' kg' }; }
+    if (type === 'bulk') { o.rest = { name: rest.name + ' Catering', items: 'Catering order · ' + (60 + ((rnd() * 30) | 0) * 10) + ' kg' }; }
+    if (type === 'freight') { o.rest = { name: def.name + ' Freight Depot', items: 'Pallets · ' + (1 + ((rnd() * 3) | 0)) + ' t' }; }
+    o.kg = type === 'food' ? 1 + rnd() * 5 : type === 'parcel' ? 8 + rnd() * 15 : type === 'bulk' ? 60 + rnd() * 300 : 800 + rnd() * 2500;
+    o.from = type === 'freight' ? CITY.airport.pickup : rest.target;
+    const maxD = vs.maxDist || 1e9;
+    let to = null; for (let k = 0; k < 40; k++) { const s = pickSpot(80, o.from); const d = Math.abs(s[0] - o.from[0]) + Math.abs(s[1] - o.from[1]); if (d < maxD) { to = s; break; } }
+    o.to = to || pickSpot(60, o.from);
+    const d = Math.abs(o.to[0] - o.from[0]) + Math.abs(o.to[1] - o.from[1]); o.d = d;
+    const base = { food: [40, .12], parcel: [70, .16], bulk: [180, .32], freight: [450, .65] }[type];
+    o.pay = Math.round((base[0] + d * base[1]) * rankMult() * cityMult() * (o.express ? 1.6 : 1) * (o.fragile ? 1.3 : 1) / 5) * 5;
+    o.xp = Math.round((30 + d / 9) * (o.express ? 1.4 : 1) * (type === 'freight' ? 1.6 : type === 'bulk' ? 1.3 : 1));
+    o.time = d / (type === 'freight' ? 7 : 8.5) + 30; if (o.express) o.time *= .68;
+    o.time *= 1 + .08 * ((G.upg[G.veh] || {}).bag || 0);
+    o.pickT = (Math.abs(o.from[0] - pl.x) + Math.abs(o.from[1] - pl.z)) / 8.5 + 25;
+    o.dropName = 'Customer · ' + o.cust;
+  }
+  return o;
+}
+function startOffer() {
+  if (G.mode !== 'city') return;
+  G.offer = makeOffer(); G.state = 'offer'; G.offerT = G.t; G.timer = 15; ev('offer'); Audio2.offer();
+  UI.showOffer(G.offer);
+}
+function setLeg(tgt) { G.target = tgt; G.route = plan(pl.x, pl.z, tgt[0], tgt[1]); G.wp = 0; G.legStart = G.t; }
+function accept() {
+  if (G.state !== 'offer') return; Audio2.click();
+  G.order = G.offer; G.offer = null; G.state = 'pickup'; G.timer = G.order.pickT; setLeg(G.order.from); G.deliveryStart = G.t; ev('accept');
+}
+function skipOffer() { if (G.state !== 'offer') return; Audio2.click(); G.offer = null; G.state = 'idle'; G.nextOffer = G.t + 2; }
+let toastQ = [];
+function toast(html) { G.toastT = G.t; $('toast').innerHTML = html; }
+function arrive() {
+  if (G.state === 'pickup') { G.state = 'picking'; G.dwell = 0; ev('arrive'); }
+  else if (G.state === 'deliver') { G.state = 'dropping'; G.dwell = 0; ev('arrive'); }
+}
+function updGame(dt) {
+  if (G.mode !== 'city') return;
+  G.stats.play += dt; G.stats.dist += Math.abs(pl.v) * dt;
+  if (G.state === 'offer') { G.timer -= dt; if (G.timer <= 0) { G.state = 'idle'; G.offer = null; G.nextOffer = G.t + 3; } }
+  if (G.state === 'idle' && G.nextOffer && G.t > G.nextOffer) { G.nextOffer = 0; if (!DEMO || !G.offered) startOffer(); }
+  if (G.state === 'pickup' || G.state === 'deliver') {
+    G.timer -= dt; const d = Math.hypot(G.target[0] - pl.x, G.target[1] - pl.z);
+    if (G.timer < 0 && G.order) G.order.fresh = Math.max(0, G.order.fresh - dt * .6);
+    if (d < 7 && Math.abs(pl.v) < 2.5) arrive();
+  }
+  if (G.state === 'picking' || G.state === 'dropping') {
+    G.dwell += dt;
+    if (G.dwell > 1.4) {
+      if (G.state === 'picking') {
+        if (G.order.type === 'air') { // board the plane
+          G.state = 'boarding'; fade(() => startFlight(G.order.to, G.order));
+          return;
+        }
+        G.state = 'deliver'; G.timer = G.order.time; setLeg(G.order.to); toast('ORDER PICKED UP<small>Deliver to ' + G.order.cust + '</small>'); ev('picked'); Audio2.ding();
+      } else completeDelivery();
+    }
+  }
+}
+function starsFor(o, late) {
+  let s = 5; if (late) s -= late > 30 ? 2 : 1; if (o.fresh < 85) s--; if (o.fresh < 60) s--; if (o.fresh < 35) s--; return clamp(s, 1, 5);
+}
+function completeDelivery() {
+  const o = G.order; const late = Math.max(0, -G.timer); const stars = starsFor(o, late);
+  const tl = clamp(G.timer / o.time, 0, 1);
+  let tip = Math.round(o.pay * (tl * .3 + (stars === 5 ? .1 : 0)) * (1 + .05 * ((G.upg[G.veh] || {}).bag || 0)));
+  if (G.veh === 'cycle') tip += Math.round(o.pay * .3);
+  const rainB = W.rain > .3 ? Math.round(o.pay * .2) : 0, nightB = LIGHT.night > .5 ? Math.round(o.pay * .15) : 0;
+  let pay = late > 0 ? Math.round(o.pay * .6) : o.pay;
+  G.streak = stars === 5 ? G.streak + 1 : 0; G.stats.bestStreak = Math.max(G.stats.bestStreak, G.streak);
+  const streakB = G.streak >= 3 ? Math.round(pay * Math.min(.5, G.streak * .05)) : 0;
+  const total = pay + tip + rainB + nightB + streakB;
+  G.cashShownFrom = G.cash; G.cash += total; G.orders++; G.ratingSum += stars; G.ratingN++;
+  G.stats.deliveries++; G.stats.earned += total; if (stars === 5) G.stats.perfect++; if (LIGHT.night > .5) G.stats.night++; if (W.rain > .3) G.stats.rain++;
+  const xp = Math.round(o.xp * (stars / 5) * (1 + G.streak * .02)); G.xpGain(xp);
+  G.lastTime = G.t - G.deliveryStart; G.doneAt = G.t; G.lastPay = total;
+  toast(`+${money(total)}<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · +${xp} XP${tip ? ' · tip ' + money(tip) : ''}${streakB ? ' · streak ×' + G.streak : ''}</small>`);
+  ev('delivered'); Audio2.cash(); confetti(pl.x + Math.cos(pl.h) * 2, 1.5, pl.z + Math.sin(pl.h) * 2);
+  contractProgress({ type: o.type, stars, total, veh: G.veh });
+  G.order = null; G.target = null; G.state = DEMO ? 'done' : 'idle'; G.nextOffer = G.t + 3;
+  checkAch(); save();
+}
+function completeAirCargo(o, rings) {
+  const bonus = Math.round(o.pay * rings * .04);
+  const total = o.pay + bonus; G.cash += total; G.orders++; G.ratingSum += 5; G.ratingN++; G.stats.deliveries++; G.stats.air++; G.stats.earned += total;
+  G.xpGain(o.xp + rings * 25);
+  toast(`AIR CARGO DELIVERED<small>+${money(total)} · ${rings} rings · welcome to ${CITY.def.name}</small>`); Audio2.cash();
+  contractProgress({ type: 'air', stars: 5, total, veh: 'plane' });
+  checkAch(); save();
+}
+function onRankUp() {
+  Audio2.levelUp();
+  const newly = CITIES.filter(c => c.rank === G.rank); const nv = VEHICLES.filter(v => v.rank === G.rank);
+  let extra = newly.length ? ' · New city: ' + newly[0].name : nv.length ? ' · New vehicle: ' + nv[0].name : '';
+  setTimeout(() => toast(`RANK ${G.rank}<small>${rankTitle(G.rank)}${extra}</small>`), 1800);
+  checkAch();
+}
+const unlockedCities = () => CITIES.filter(c => c.rank <= G.rank);
+
+// ---------------- contracts (endless) ----------------
+const CONTRACT_TYPES = [
+  { k: 'deliver', f: n => `Complete ${n} deliveries`, n: () => 3 + ((rnd() * 6) | 0) },
+  { k: 'perfect', f: n => `Get ${n} five-star deliveries`, n: () => 2 + ((rnd() * 4) | 0) },
+  { k: 'earn', f: n => `Earn ${money(n)}`, n: () => Math.round((300 + rnd() * 900) * rankMult() * cityMult() / 50) * 50 },
+  { k: 'rain', f: n => `Deliver ${n} orders in the rain`, n: () => 1 + ((rnd() * 3) | 0) },
+  { k: 'night', f: n => `Deliver ${n} orders at night`, n: () => 1 + ((rnd() * 3) | 0) },
+  { k: 'express', f: n => `Deliver ${n} express orders`, n: () => 1 + ((rnd() * 3) | 0), rank: 5 },
+  { k: 'cycle', f: n => `Deliver ${n} orders by cycle`, n: () => 2 + ((rnd() * 3) | 0) },
+  { k: 'bulk', f: n => `Deliver ${n} van or truck loads`, n: () => 1 + ((rnd() * 3) | 0), rank: 16 },
+  { k: 'air', f: n => `Fly ${n} air cargo runs`, n: () => 1, rank: 6 },
+];
+function newContract() {
+  const ok = CONTRACT_TYPES.filter(c => (c.rank || 1) <= G.rank && !(c.k === 'air' && !G.owned.includes('plane')) && !G.contracts.some(x => x.k === c.k));
+  const c = pick(ok); const n = c.n();
+  return { k: c.k, n, p: 0, label: c.f(n), cash: Math.round((150 + n * 120) * rankMult() * cityMult() / 10) * 10 * (c.k === 'earn' ? .3 : 1), xp: Math.round((60 + n * 30) * (1 + G.rank * .02)) };
+}
+function ensureContracts() { while (G.contracts.length < 3) G.contracts.push(newContract()); }
+function contractProgress(d) {
+  for (const c of G.contracts) {
+    if (c.k === 'deliver') c.p++; else if (c.k === 'perfect' && d.stars === 5) c.p++; else if (c.k === 'earn') c.p += d.total;
+    else if (c.k === 'rain' && W.rain > .3) c.p++; else if (c.k === 'night' && LIGHT.night > .5) c.p++; else if (c.k === 'express' && G.order && G.order.express) c.p++;
+    else if (c.k === 'cycle' && d.veh === 'cycle') c.p++; else if (c.k === 'bulk' && (d.type === 'bulk' || d.type === 'freight')) c.p++; else if (c.k === 'air' && d.type === 'air') c.p++;
+  }
+  const done = G.contracts.filter(c => c.p >= c.n);
+  for (const c of done) { G.cash += c.cash; G.xpGain(c.xp); setTimeout(() => { toast(`CONTRACT COMPLETE<small>${c.label} · +${money(c.cash)} · +${c.xp} XP</small>`); Audio2.levelUp(); }, 2600); }
+  G.contracts = G.contracts.filter(c => c.p < c.n); ensureContracts();
+}
+// ---------------- achievements ----------------
+const ACH = [
+  ['first', 'First Delivery', () => G.stats.deliveries >= 1], ['d10', '10 Deliveries', () => G.stats.deliveries >= 10], ['d100', '100 Deliveries', () => G.stats.deliveries >= 100],
+  ['d500', '500 Deliveries', () => G.stats.deliveries >= 500], ['d1000', '1,000 Deliveries', () => G.stats.deliveries >= 1000], ['d5000', '5,000 Deliveries', () => G.stats.deliveries >= 5000],
+  ['r10', 'Rank 10', () => G.rank >= 10], ['r25', 'Rank 25', () => G.rank >= 25], ['r50', 'Rank 50', () => G.rank >= 50], ['r100', 'Rank 100 · Legend', () => G.rank >= 100],
+  ['lakh', 'Earn ₹1 lakh', () => G.stats.earned >= 1e5], ['crore', 'Earn ₹1 crore', () => G.stats.earned >= 1e7],
+  ['streak10', '10 perfect in a row', () => G.stats.bestStreak >= 10], ['air1', 'First air cargo', () => G.stats.air >= 1], ['air50', '50 air cargo runs', () => G.stats.air >= 50],
+  ['globe', 'Visit every city', () => G.visited.length >= CITIES.length], ['fleet', 'Own every vehicle', () => VEHICLES.every(v => G.owned.includes(v.id))],
+  ['night50', '50 night deliveries', () => G.stats.night >= 50], ['rain50', '50 rain deliveries', () => G.stats.rain >= 50],
+];
+function checkAch() { for (const [id, name, f] of ACH) if (!G.ach.includes(id) && f()) { G.ach.push(id); setTimeout(() => toast('ACHIEVEMENT<small>' + name + '</small>'), 3400); } }
+
+// ---------------- input ----------------
+const keys = {};
+addEventListener('keydown', e => {
+  keys[e.key] = 1; if (e.key === 'c' || e.key === 'C') G.camTPgoal ^= 1; if (e.key === ' ' || e.key === 'Enter') accept(); if (e.key === 'x' || e.key === 'X') skipOffer();
+  if (e.key === 'h' || e.key === 'H') Audio2.playerHorn(); if (e.key === 'Escape') UI.togglePause();
+  if (e.key === 'F3') UI.fps = !UI.fps;
+});
+addEventListener('keyup', e => keys[e.key] = 0);
+const touch = {};
+function bindHold(id, k) {
+  const b = $(id); if (!b) return;
+  const on = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { } touch[k] = 1; Audio2.unlock(); if (k === 'H') Audio2.playerHorn(); };
+  const off = e => { e.preventDefault(); touch[k] = 0; };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+}
+for (const [id, k] of [['bL', 'L'], ['bR', 'R'], ['bG', 'G'], ['bB', 'B'], ['bN', 'N'], ['bH', 'H']]) bindHold(id, k);
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll')) e.preventDefault(); }, { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// ---------------- fade transitions ----------------
+function fade(fn) { const f = $('fade'); f.style.opacity = 1; setTimeout(() => { fn(); setTimeout(() => f.style.opacity = 0, 250); }, 450); }
+
+// ---------------- UI ----------------
+const UI = {
+  fps: QS.has('fps'), paused: false,
+  init() {
+    $('accept').onclick = accept; $('skip').onclick = skipOffer;
+    $('btnCam').onclick = () => { G.camTPgoal ^= 1; G.settings.cam = G.camTPgoal; Audio2.click(); };
+    $('btnMenu').onclick = () => this.togglePause();
+    $('play').onclick = () => this.play();
+    $('mGarage').onclick = () => this.garage(); $('mMap').onclick = () => this.map(); $('mCareer').onclick = () => this.career(); $('mSettings').onclick = () => this.settings();
+    $('panelClose').onclick = () => this.closePanel();
+  },
+  play() {
+    Audio2.unlock(); Audio2.click();
+    if (G.mode === 'menu' && !this.paused) {
+      $('title').classList.add('hide'); G.mode = 'city'; G.startAt = G.t; this.intro = 1; this.paused = false;
+    } else { this.paused = false; $('title').classList.add('hide'); }
+  },
+  togglePause() {
+    if (G.mode === 'menu' && !this.paused) return;
+    this.paused = !this.paused; $('title').classList.toggle('hide', !this.paused); $('play').textContent = this.paused ? 'RESUME' : 'RIDE';
+    $('tag').textContent = this.paused ? 'Paused' : 'A planet-wide delivery career';
+    if (!this.paused) this.closePanel();
+  },
+  openPanel(title, html) { $('panelTitle').textContent = title; $('panelBody').innerHTML = html; $('panel').classList.remove('hide'); Audio2.click(); },
+  closePanel() { $('panel').classList.add('hide'); },
+  showOffer(o) {
+    const ty = { food: 'FOOD ORDER', parcel: 'PARCEL', bulk: 'BULK LOAD', freight: 'FREIGHT', air: 'AIR CARGO ✈' }[o.type];
+    $('ofType').textContent = ty + (o.express ? ' · EXPRESS' : '') + (o.fragile ? ' · FRAGILE' : '');
+    $('ofRest').textContent = o.rest.name; $('ofIco').textContent = o.type === 'air' ? '✈' : o.rest.name[0]; $('ofItems').textContent = o.rest.items; $('ofPay').textContent = money(o.pay);
+    const pk = Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) / 1000;
+    $('ofPick').textContent = 'Pickup ' + pk.toFixed(1) + ' km';
+    $('ofDrop').textContent = o.type === 'air' ? 'Flight ' + Math.round(o.km).toLocaleString() + ' km' : 'Drop ' + (o.d / 1000).toFixed(1) + ' km';
+    $('ofKg').textContent = o.kg >= 1000 ? (o.kg / 1000).toFixed(1) + ' t' : o.kg.toFixed(o.kg < 10 ? 1 : 0) + ' kg';
+  },
+  flightStart() { toast('TAKE OFF<small>Fly through the rings to ' + FL.to.name + '</small>'); },
+  syncSettings() { if (!$('panel').classList.contains('hide') && $('panelTitle').textContent === 'Settings') this.settings(); },
+  // ---- garage ----
+  garage() {
+    const cur = G.veh === 'plane' ? G.prevVeh : G.veh;
+    let h = '<div class="sect">Vehicles</div>';
+    for (const v of VEHICLES) {
+      const own = G.owned.includes(v.id), lock = G.rank < v.rank;
+      let btn = own ? (v.kind === 'plane' ? '<span class="tag">Owned · use from airport</span>' : cur === v.id ? '<span class="tag on">In use</span>' : `<button data-use="${v.id}">Use</button>`) : lock ? `<span class="tag">Rank ${v.rank}</span>` : `<button data-buy="${v.id}" ${G.cash < v.cost ? 'disabled' : ''}>${money(v.cost)}</button>`;
+      h += `<div class="item ${lock ? 'locked' : ''}"><div><b>${v.name}</b><small>${v.desc}<br>Top ${Math.round(v.top * 3.6)} km/h · carries ${v.maxKg >= 1000 ? v.maxKg / 1000 + ' t' : v.maxKg + ' kg'}</small></div>${btn}</div>`;
+    }
+    const vu = G.upg[cur] || {}; const tc = TIERCOST[cur] || 1;
+    h += `<div class="sect">Upgrades · ${VEH(cur).name}</div>`;
+    for (const up of UPGRADES) {
+      const lv = vu[up.id] || 0, max = up.max || 5; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50;
+      const req = lv * 6 + 1;
+      h += `<div class="item"><div><b>${up.name} ${'▮'.repeat(lv)}${'▯'.repeat(max - lv)}</b><small>${up.desc}</small></div>${lv >= max ? '<span class="tag on">MAX</span>' : G.rank < req ? `<span class="tag">Rank ${req}</span>` : `<button data-up="${up.id}" ${G.cash < cost ? 'disabled' : ''}>${money(cost)}</button>`}</div>`;
+    }
+    h += '<div class="sect">Paint</div><div class="sw">' + PAINTS.map(p => `<i data-paint="${p}" style="background:${p}" class="${G.paint === p ? 'on' : ''}"></i>`).join('') + '</div>';
+    h += '<div class="sect">Rider jacket</div><div class="sw">' + PAINTS.map(p => `<i data-jacket="${p}" style="background:${p}" class="${G.jacket === p ? 'on' : ''}"></i>`).join('') + '</div>';
+    this.openPanel('Garage · ' + money(G.cash), h);
+    const body = $('panelBody');
+    body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const v = VEH(b.dataset.buy); if (G.cash >= v.cost) { G.cash -= v.cost; G.owned.push(v.id); if (v.kind !== 'plane') G.veh = v.id; Audio2.cash(); checkAch(); ensureContracts(); save(); this.garage(); } });
+    body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (G.order && G.order.kg > VEH(b.dataset.use).maxKg) { toast('TOO HEAVY<small>Finish this order first</small>'); return; } G.veh = b.dataset.use; Audio2.click(); save(); this.garage(); });
+    body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const id = b.dataset.up; const lv = (G.upg[cur] || {})[id] || 0; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50; if (G.cash >= cost) { G.cash -= cost; G.upg[cur] = Object.assign({}, G.upg[cur], { [id]: lv + 1 }); Audio2.cash(); save(); this.garage(); } });
+    body.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { G.paint = b.dataset.paint; rebuildPlayerMesh(); save(); this.garage(); });
+    body.querySelectorAll('[data-jacket]').forEach(b => b.onclick = () => { G.jacket = b.dataset.jacket; rebuildPlayerMesh(); save(); this.garage(); });
+  },
+  // ---- career ----
+  career() {
+    const s = G.stats; const hrs = (s.play / 3600).toFixed(1);
+    let h = `<div class="rankbig"><b>${G.rank}</b><div>${rankTitle(G.rank)}<small>${fmt(G.xp)} / ${fmt(xpNeed(G.rank))} XP to rank ${G.rank + 1}</small></div></div>`;
+    h += `<div class="grid"><div><b>${fmt(s.deliveries)}</b>deliveries</div><div><b>${money(s.earned)}</b>earned</div><div><b>★ ${rating().toFixed(2)}</b>rating</div><div><b>${(s.dist / 1000).toFixed(1)} km</b>ridden</div><div><b>${s.air}</b>air cargo</div><div><b>${hrs} h</b>played</div></div>`;
+    h += '<div class="sect">Contracts</div>' + G.contracts.map(c => `<div class="item"><div><b>${c.label}</b><small>Reward ${money(c.cash)} · ${c.xp} XP</small></div><span class="tag">${c.k === 'earn' ? Math.round(c.p / c.n * 100) + '%' : c.p + '/' + c.n}</span></div>`).join('');
+    h += '<div class="sect">Next unlocks</div>';
+    const nextC = CITIES.filter(c => c.rank > G.rank).slice(0, 3), nextV = VEHICLES.filter(v => v.rank > G.rank).slice(0, 2);
+    for (const c of nextC) h += `<div class="item locked"><div><b>${c.name}</b><small>${c.country} · city</small></div><span class="tag">Rank ${c.rank}</span></div>`;
+    for (const v of nextV) h += `<div class="item locked"><div><b>${v.name}</b><small>vehicle</small></div><span class="tag">Rank ${v.rank}</span></div>`;
+    h += `<div class="sect">Achievements ${G.ach.length}/${ACH.length}</div><div class="achs">` + ACH.map(([id, n]) => `<span class="${G.ach.includes(id) ? 'on' : ''}">${n}</span>`).join('') + '</div>';
+    h += `<div class="sect">Credits</div><small class="cred">Engine, city, vehicles, music and sound are generated in code. Built by Claude for jenil.</small>`;
+    h += `<div class="sect"></div><button id="resetSave" class="danger">Reset career</button>`;
+    this.openPanel('Career', h);
+    $('resetSave').onclick = () => { if ($('resetSave').dataset.k) { try { localStorage.removeItem(Store.key); } catch (e) { } location.reload(); } else { $('resetSave').dataset.k = 1; $('resetSave').textContent = 'Tap again to erase everything'; } };
+  },
+  // ---- settings ----
+  settings() {
+    const opt = (k, vals, labels) => `<div class="seg" data-k="${k}">` + vals.map((v, i) => `<button data-v="${v}" class="${String(G.settings[k]) === String(v) ? 'on' : ''}">${labels[i]}</button>`).join('') + '</div>';
+    let h = `<div class="sect">Graphics quality ${R.auto ? '(auto: ' + R.q.name + ', ' + Math.round(R.scale * 100) + '% res)' : ''}</div>` + opt('quality', ['auto', 0, 1, 2, 3], ['Auto', 'Low', 'Med', 'High', 'Ultra']);
+    h += '<div class="sect">Time of day</div>' + opt('time', ['auto', 6.5, 12, 18.2, 22], ['Cycle', 'Dawn', 'Noon', 'Sunset', 'Night']);
+    h += '<div class="sect">Weather</div>' + opt('weather', ['auto', 'clear', 'rain', 'storm'], ['Live', 'Clear', 'Rain', 'Storm']);
+    h += '<div class="sect">Brightness</div>' + opt('bright', [.8, 1, 1.25], ['Dim', 'Normal', 'Bright']);
+    h += '<div class="sect">Sound</div>' + opt('sound', [1, 0], ['On', 'Off']);
+    h += `<div class="sect">Device</div><small class="cred">WebGL2 ${HDR ? 'HDR' : 'LDR'} · MSAA ${R.t.samples || 0}x · shadow ${R.t.smSize} · ${Math.round(R.fps)} fps</small>`;
+    this.openPanel('Settings', h);
+    $('panelBody').querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+      const k = b.parentNode.dataset.k; let v = b.dataset.v; if (!isNaN(+v) && v !== '') v = +v; G.settings[k] = v; applySettings(); save(); this.settings();
+    });
+  },
+  // ---- world map (rotating globe) ----
+  map() {
+    this.openPanel('World Map', `<canvas id="globe" width="640" height="640"></canvas><div id="cityInfo" class="cityinfo">Drag to spin the planet. Tap a city.</div>`);
+    const cvs = $('globe'), x = cvs.getContext('2d'); let rot = -CITIES[cityIdx(G.city)].lon * Math.PI / 180, tilt = .35, drag = null, sel = null, vel = 0;
+    const proj = (lat, lon) => { const la = lat * Math.PI / 180, lo = lon * Math.PI / 180 + rot; const px = Math.cos(la) * Math.sin(lo), py = Math.sin(la), pz = Math.cos(la) * Math.cos(lo); const y2 = py * Math.cos(tilt) - pz * Math.sin(tilt), z2 = py * Math.sin(tilt) + pz * Math.cos(tilt); return [320 + px * 280, 320 - y2 * 280, z2]; };
+    const land = (lat, lon) => { const n = Math.sin(lat * .09 + Math.cos(lon * .05) * 2) + Math.sin(lon * .07 + lat * .03) * .8 + Math.sin(lat * .21 - lon * .13) * .45; return n > .35; };
+    const draw = () => {
+      if (!document.body.contains(cvs)) return;
+      if (!drag) { rot += vel; vel *= .95; if (Math.abs(vel) < .0005) rot += .0015; }
+      x.clearRect(0, 0, 640, 640);
+      const gg = x.createRadialGradient(260, 250, 40, 320, 320, 290); gg.addColorStop(0, '#2f6fa5'); gg.addColorStop(1, '#0b2440'); x.fillStyle = gg; x.beginPath(); x.arc(320, 320, 280, 0, 7); x.fill();
+      for (let lat = -80; lat <= 80; lat += 4) for (let lon = -180; lon < 180; lon += 4) { if (!land(lat, lon)) continue; const [px, py, pz] = proj(lat, lon); if (pz < 0) continue; x.fillStyle = `rgba(${90 + pz * 40},${150 + pz * 40},${80},${.4 + pz * .6})`; x.fillRect(px - 5, py - 5, 10, 10); }
+      x.strokeStyle = 'rgba(255,255,255,.08)'; for (let lon = -180; lon < 180; lon += 30) { x.beginPath(); let f = 1; for (let lat = -90; lat <= 90; lat += 6) { const [px, py, pz] = proj(lat, lon); if (pz < 0) { f = 1; continue; } if (f) x.moveTo(px, py), f = 0; else x.lineTo(px, py); } x.stroke(); }
+      const ag = x.createRadialGradient(320, 320, 270, 320, 320, 300); ag.addColorStop(0, 'rgba(120,180,255,0)'); ag.addColorStop(1, 'rgba(120,180,255,.35)'); x.fillStyle = ag; x.beginPath(); x.arc(320, 320, 300, 0, 7); x.fill();
+      for (const c of CITIES) {
+        const [px, py, pz] = proj(c.lat, c.lon); if (pz < 0) continue; const un = c.rank <= G.rank, here = c.id === G.city;
+        x.fillStyle = here ? '#ffc531' : un ? '#4cd964' : '#8a94a6'; x.beginPath(); x.arc(px, py, here ? 11 : 8, 0, 7); x.fill(); x.strokeStyle = sel === c ? '#fff' : 'rgba(0,0,0,.5)'; x.lineWidth = 3; x.stroke();
+        x.fillStyle = '#fff'; x.font = '700 20px Inter,sans-serif'; x.textAlign = 'center'; x.fillText(c.name, px, py - 16);
+      }
+      requestAnimationFrame(draw);
+    };
+    draw();
+    const pos = e => { const r = cvs.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 640, (e.clientY - r.top) / r.height * 640]; };
+    cvs.onpointerdown = e => { drag = { p: pos(e), r: rot, t: performance.now(), moved: 0 }; cvs.setPointerCapture(e.pointerId); };
+    cvs.onpointermove = e => { if (!drag) return; const p = pos(e); const dx = p[0] - drag.p[0]; if (Math.abs(dx) > 4) drag.moved = 1; const nr = drag.r + dx * .006; vel = nr - rot; rot = nr; };
+    cvs.onpointerup = e => {
+      const p = pos(e), wasDrag = drag && drag.moved; drag = null; if (wasDrag) return;
+      let best = null, bd = 30; for (const c of CITIES) { const [px, py, pz] = proj(c.lat, c.lon); if (pz < 0) continue; const d = Math.hypot(px - p[0], py - p[1]); if (d < bd) { bd = d; best = c; } }
+      if (best) { sel = best; this.cityInfo(best); }
+    };
+  },
+  cityInfo(c) {
+    const un = c.rank <= G.rank, here = c.id === G.city; const km = Math.round(geoDist(CITY.def, c)); const ticket = Math.round((300 + km * .12) / 10) * 10;
+    let h = `<b>${c.name}</b> · ${c.country}<br><small>${c.biome} city · ${c.N}×${c.N} blocks · ${km.toLocaleString()} km away · pay ×${(1 + cityIdx(c.id) * .18).toFixed(2)}</small><br>`;
+    if (here) h += '<span class="tag on">You are here</span>';
+    else if (!un) h += `<span class="tag">Unlocks at rank ${c.rank}</span>`;
+    else { if (G.owned.includes('plane')) h += `<button id="flyBtn">Fly your plane</button> `; h += `<button id="tkBtn" ${G.cash < ticket ? 'disabled' : ''}>Ticket ${money(ticket)}</button>`; }
+    $('cityInfo').innerHTML = h;
+    if ($('flyBtn')) $('flyBtn').onclick = () => { if (G.order) { toast('FINISH YOUR ORDER FIRST'); return; } this.closePanel(); this.paused = false; $('title').classList.add('hide'); if (G.mode === 'menu') G.mode = 'city'; fade(() => startFlight(c, null)); };
+    if ($('tkBtn')) $('tkBtn').onclick = () => { if (G.order) { toast('FINISH YOUR ORDER FIRST'); return; } G.cash -= ticket; this.closePanel(); this.paused = false; $('title').classList.add('hide'); if (G.mode === 'menu') G.mode = 'city'; fade(() => { loadCity(c.id); toast('WELCOME TO ' + c.name.toUpperCase() + '<small>' + c.country + '</small>'); }); };
+  },
+};
+function applySettings() {
+  const s = G.settings;
+  if (s.quality === 'auto') { R.auto = true; } else { R.auto = false; if (R.qi !== s.quality || R.scale !== QUALITY[s.quality].scale) { setQuality(s.quality); } }
+  W.timeMode = s.time === 'auto' ? 'auto' : 'fixed'; if (s.time !== 'auto') W.tod = +s.time;
+  W.mode = s.weather; if (s.weather !== 'auto') W.nextChange = 0;
+  Audio2.setOn(!!s.sound);
+}
+
+// ---------------- HUD ----------------
+const mini = $('mini').getContext('2d'); let phoneTick = 0;
+const mm = s => { const neg = s < 0; s = Math.abs(Math.ceil(s)); return (neg ? '-' : '') + String((s / 60) | 0).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+function distLeft() { if (!G.target) return 0; let d = 0, p = [pl.x, pl.z]; for (let k = G.wp; k < G.route.length; k++) { d += Math.hypot(G.route[k][0] - p[0], G.route[k][1] - p[1]); p = G.route[k]; } return d; }
+function drawMap(x, cx, cy, Rr, sc, round) {
+  x.save(); x.beginPath(); if (round) x.arc(cx, cy, Rr, 0, 7); else x.rect(cx - Rr, cy - Rr * 1.05, Rr * 2, Rr * 2.1); x.clip();
+  x.fillStyle = '#5d6577'; x.fillRect(cx - Rr * 1.5, cy - Rr * 1.5, Rr * 3, Rr * 3); x.translate(cx, cy); x.rotate(-Math.PI / 2 - pl.h); x.scale(sc, sc); x.translate(-pl.x, -pl.z);
+  x.fillStyle = '#4a4f5c'; x.fillRect(EXT / 2 - 170, -170, 340, 166);
+  for (const b of CITY.blocks) { x.fillStyle = b.park ? '#3f7046' : '#2f3644'; x.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
+  if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { x.strokeStyle = '#36c5ff'; x.lineWidth = 5 / sc; x.lineJoin = 'round'; x.beginPath(); x.moveTo(pl.x, pl.z); for (let k = G.wp; k < G.route.length; k++) x.lineTo(G.route[k][0], G.route[k][1]); x.stroke(); }
+  const pin = (p, c) => { x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
+  for (const r of CITY.rests) { x.fillStyle = 'rgba(255,138,61,.6)'; x.beginPath(); x.arc(r.target[0], r.target[1], 3.5 / sc, 0, 7); x.fill(); }
+  const o = G.order || G.offer;
+  if (o && ['offer', 'pickup', 'picking'].includes(G.state)) pin(o.from, '#ff8a3d'); if (o && o.type !== 'air' && ['offer', 'pickup', 'picking', 'deliver', 'dropping'].includes(G.state)) pin(o.to, '#4cd964');
+  x.restore(); x.save(); x.translate(cx, cy); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fill(); x.strokeStyle = '#1a6dff'; x.lineWidth = 2; x.stroke(); x.restore();
+}
+function drawPhone() {
+  const x = phoneT.x, Wd = 240; x.fillStyle = '#0f1115'; x.fillRect(0, 0, Wd, 432); x.fillStyle = '#fff'; x.font = '600 13px Inter'; x.textAlign = 'left';
+  const hh = Math.floor(W.tod), mn = Math.floor((W.tod % 1) * 60); x.fillText(String(hh).padStart(2, '0') + ':' + String(mn).padStart(2, '0'), 14, 20); x.textAlign = 'right'; x.fillText('5G ▮▮▮', Wd - 12, 20); x.textAlign = 'left';
+  drawMap(x, Wd / 2, 135, Wd / 2 - 8, .9, false);
+  const st = G.state, o = G.order || G.offer; x.fillStyle = st === 'pickup' || st === 'picking' ? '#ff8a3d' : st === 'offer' ? '#ffcc00' : '#4cd964'; x.fillRect(0, 262, Wd, 4);
+  x.fillStyle = '#fff'; x.font = '800 19px Inter'; x.fillText({ offer: 'NEW ORDER', pickup: 'PICK UP', picking: 'PICKING UP…', deliver: 'DELIVER', dropping: 'HANDING OVER…', done: 'DELIVERED ✓', idle: 'ONLINE' }[st] || '', 14, 295);
+  x.font = '600 14px Inter'; x.fillStyle = '#aab3c5'; x.fillText(o ? (st === 'deliver' || st === 'dropping' ? o.dropName : o.rest.name) : CITY.def.name, 14, 320);
+  if (G.target && (st === 'pickup' || st === 'deliver')) { x.fillStyle = '#fff'; x.font = '900 34px Inter'; x.fillText(Math.round(distLeft()) + ' m', 14, 368); }
+  else { x.fillStyle = '#4cd964'; x.font = '900 34px Inter'; x.fillText(o ? money(o.pay) : money(G.cash), 14, 368); }
+  x.fillStyle = '#aab3c5'; x.font = '600 13px Inter'; x.fillText(o ? o.rest.items.slice(0, 30) : 'Rank ' + G.rank + ' · ' + rankTitle(G.rank), 14, 398); phoneT.up();
+}
+let hudCache = {};
+const setT = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } };
+function hud() {
+  const st = G.state, fl = G.mode === 'flight';
+  document.body.classList.toggle('flying', fl);
+  setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
+  const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
+  setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? '▲ ' + Math.round(distLeft()) + ' m' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
+  setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
+  setT('rating', rating().toFixed(1)); setT('orders', G.orders); setT('cityName', CITY.def.name + ' · ' + VEH(G.veh).name);
+  const oy = st === 'offer' ? 1 - sstep((G.t - G.offerT) / .35) : 1; $('offer').style.transform = `translateY(calc(${(oy * 100).toFixed(1)}% + ${(oy * 220).toFixed(0)}px))`;
+  setT('ofTime', Math.ceil(G.timer) + 's'); $('ofBar').style.width = (st === 'offer' ? G.timer / 15 * 100 : 0) + '%';
+  const ta = G.t - G.toastT; $('toast').style.opacity = ta < 2.6 ? Math.min(1, ta * 6) * (1 - sstep((ta - 2.1) / .5)) : 0; $('toast').style.transform = `scale(${ta < 2.6 ? 1 + .25 * Math.max(0, 1 - ta * 5) : 1})`;
+  const pr = st === 'picking' || st === 'dropping'; $('prog').style.opacity = pr ? 1 : 0; setT('progtxt', st === 'picking' ? 'Collecting from ' + (G.order ? G.order.rest.name : '') + '…' : 'Handing over to ' + (G.order ? G.order.cust : '') + '…'); $('progbar').style.width = (pr ? G.dwell / 1.4 * 100 : 0) + '%';
+  setT('kmh', Math.round(Math.abs(pl.v) * 3.6)); $('boostbar').style.width = (pl.boost * 100).toFixed(0) + '%';
+  if (fl) { setT('alt', Math.round(pl.y) + ' m'); }
+  for (const [id, on] of [['bG', pl.thr > .5], ['bB', pl.brk > .3], ['bL', pl.steer < -.3], ['bR', pl.steer > .3], ['bN', pl.boosting > .3]]) $(id).classList.toggle('on', !!on);
+  if (fl) { setT('bG', '▲'); setT('bB', '▼'); } else { setT('bG', 'GAS'); setT('bB', 'BRAKE'); }
+  const ctr = G.contracts.map(c => `${c.label} <b>${c.k === 'earn' ? Math.round(c.p / c.n * 100) + '%' : c.p + '/' + c.n}</b>`).join('<br>');
+  if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; }
+  if (!fl) { mini.clearRect(0, 0, 192, 192); drawMap(mini, 96, 96, 94, .55, true); }
+  if ((phoneTick++) % 3 === 0 && !fl) drawPhone();
+  if (UI.fps) setT('fps', Math.round(R.fps) + ' fps · ' + R.q.name + ' ' + Math.round(R.scale * 100) + '%'); else setT('fps', '');
+}
+
+// ---------------- demo director (?demo=1) ----------------
+const D = { hud: 0, title: 0, end: 0 };
+function director(dt) {
+  const t = G.t;
+  if (t < 3.4) { CAM.aerMode = 'city'; CAM.aer = 1; G.camTP = 1; D.title = sstep(t / .6); }
+  else if (t < 6.6) { CAM.aer = 1 - sstep((t - 3.4) / 3.0); G.camTP = 1; D.title = 1 - sstep((t - 3.4) / .8); }
+  else if (t < 7.6) { CAM.aer = 0; G.camTP = 1 - sstep((t - 6.6) / 1.0); }
+  else if (G.state !== 'done' && !G.outro) CAM.aer = 0;
+  if (t > 7.0 && !G.offered) { G.offered = 1; startOffer(); }
+  D.hud = sstep((t - 6.9) / .5);
+  if (G.state === 'offer' && G.t - G.offerT > 1.7 && !G.tapT) { G.tapT = G.t; ev('tap'); }
+  if (G.tapT && G.state === 'offer' && G.t - G.tapT > .25) accept();
+  if (G.state === 'deliver') { const e = G.t - G.legStart; G.camTP = e > 2.6 && e < 7.4 ? sstep((e - 2.6) / .7) * (1 - sstep((e - 6.7) / .7)) : 0; }
+  if (G.state === 'done') {
+    const e = G.t - G.doneAt; if (e > 1.6) { G.outro = 1; CAM.aerMode = 'player'; CAM.aer = sstep((e - 1.6) / 2.2); D.hud = 1 - sstep((e - 1.8) / .6); D.end = sstep((e - 3.2) / .7); }
+    if (e > 8.6) window.demoDone = true;
+  }
+}
+function applyDemoUI() {
+  $('hud').style.opacity = D.hud; $('title').style.opacity = D.title; $('end').style.opacity = D.end;
+  $('eCash').textContent = money(G.lastPay || 0); const lt = G.lastTime || 0; $('eTime').textContent = ((lt / 60) | 0) + ':' + String(Math.round(lt % 60)).padStart(2, '0');
+  const tp = $('tap'); if (G.tapT && G.t - G.tapT < .6) { const r = $('accept').getBoundingClientRect(); const k = (G.t - G.tapT) / .6; tp.style.left = (r.left + r.width / 2) + 'px'; tp.style.top = (r.top + r.height / 2) + 'px'; tp.style.opacity = 1 - k; tp.style.transform = `scale(${.6 + k * 1.2})`; } else tp.style.opacity = 0;
+}
+
+// ---------------- main loop ----------------
+function step(dt) {
+  G.t += dt;
+  const paused = UI.paused;
+  if (!paused) {
+    if (DEMO && G.mode !== 'flight') director(dt); else if (DEMO) { CAM.aer = 0; D.title = 0; D.hud = 1; }
+    else if (G.mode === 'city') G.camTP += clamp(G.camTPgoal - G.camTP, -dt * 2.5, dt * 2.5);
+    if (UI.intro) { const e = G.t - G.startAt; CAM.aer = 1 - sstep(e / 2.5); $('hud').style.opacity = sstep((e - 2) / .5); if (e > 2.6) { UI.intro = 0; CAM.aer = 0; if (!G.order) G.nextOffer = G.t + .5; } }
+    updWeather(dt);
+    if (G.mode === 'flight') updFlight(dt); else if (G.mode === 'city') updPlayer(dt);
+    updCars(dt); updPeds(dt); updGame(dt); updParticles(dt);
+  }
+  dynamicRes(dt);
+  render(paused ? 0 : dt); if (G.mode !== 'menu' || DEMO) hud(); if (DEMO) applyDemoUI();
+  Audio2.update(dt);
+  if (!DEMO && (G.saveT = (G.saveT || 0) + dt) > 20) { G.saveT = 0; save(); }
+}
+window.advance = dt => { step(dt); return !!window.demoDone; }; window.G = G;
+
+function boot() {
+  loadSave(); ensureContracts();
+  // demo / debug URL overrides
+  if (DEMO) { G.cash = 1240; G.orders = 12; G.rank = 7; G.owned = VEHICLES.map(v => v.id); }
+  if (QS.get('city')) G.city = QS.get('city');
+  if (QS.get('veh') && VEH(QS.get('veh'))) { G.veh = QS.get('veh'); if (!G.owned.includes(G.veh)) G.owned.push(G.veh); }
+  if (QS.get('time')) { const tm = { dawn: 6.5, noon: 12, sunset: 18.2, night: 22 }[QS.get('time')] ?? +QS.get('time'); W.tod = tm; W.timeMode = 'fixed'; }
+  if (QS.get('weather')) { W.mode = QS.get('weather'); }
+  const qp = QS.get('q');
+  let qi = qp !== null ? +qp : (G.settings.quality === 'auto' ? (IS_MOBILE ? 1 : 2) : G.settings.quality);
+  if (qp === null && G.settings.quality === 'auto' && IS_MOBILE && Math.min(screen.width, screen.height) * (devicePixelRatio || 1) > 1100 && !IS_IOS) qi = 1;
+  R.q = QUALITY[qi]; R.qi = qi; R.scale = R.q.scale; R.auto = G.settings.quality === 'auto' && qp === null;
+  initRenderResources(); rebuildPlayerMesh();
+  loadCity(G.city);
+  setQuality(qi, true);
+  applySettings();
+  if (QS.get('time')) { W.timeMode = 'fixed'; W.tod = { dawn: 6.5, noon: 12, sunset: 18.2, night: 22 }[QS.get('time')] ?? +QS.get('time'); }
+  if (QS.get('weather')) { W.mode = QS.get('weather'); W.nextChange = 0; updWeather(0); W.rain = W.rainT; W.wet = W.rain > .1 ? 1 : 0; }
+  G.camTPgoal = G.settings.cam || (VEH(G.veh).kind === 'four' ? 1 : 0); G.camTP = G.camTPgoal;
+  UI.init();
+  if (DEMO) {
+    G.mode = 'city'; G.state = 'idle'; G.nextOffer = 0; $('hud').style.opacity = 0; $('title').classList.remove('hide'); $('menuBtns').style.display = 'none';
+    pl.x = 16; pl.z = 37.5; pl.h = 0;
+    if (QS.has('flight')) { startFlight(CITIES[1], null); }
+  } else {
+    CAM.aerMode = 'city'; CAM.aer = 1; $('hud').style.opacity = 0;
+    if (QS.has('flight')) { G.mode = 'city'; $('title').classList.add('hide'); startFlight(CITIES[1], null); CAM.aer = 0; $('hud').style.opacity = 1; }
+    if (QS.has('play')) { UI.play(); }
+    let last = performance.now(), hidden = false;
+    document.addEventListener('visibilitychange', () => { hidden = document.hidden; if (hidden) { save(); if (Audio2.ctx) Audio2.ctx.suspend(); } else { last = performance.now(); if (Audio2.ctx && G.settings.sound) Audio2.ctx.resume(); } });
+    addEventListener('pagehide', save);
+    const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!hidden) step(dt); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  $('loading').classList.add('hide');
+}
+boot();
