@@ -9,7 +9,8 @@
 <meta name="claude:search" content="A playable 3D food-delivery bike game set in a low-poly city, rendered with a hand-written WebGL engine with real-time shadows and traffic. The player accepts orders on a phone, rides to the restaurant, then delivers to the customer before the timer runs out. Touch buttons for phones and arrow keys on desktop, with a minimap and a first-person or chase camera.">
 <style>#start{z-index:5}</style>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;-moz-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{-webkit-appearance:none;appearance:none;outline:none;cursor:pointer}
 html,body{width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-text-size-adjust:100%;background:#000;font-family:Inter,Roboto,system-ui,sans-serif;color:#fff}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -383,6 +384,8 @@ const touch={};for(const[id,k]of[['bL','L'],['bR','R'],['bG','G'],['bB','B']]){c
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)}
 // mobile shell: no long-press menu, no scroll/zoom gestures, release controls when the app is backgrounded
 addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('selectstart',e=>e.preventDefault());addEventListener('dragstart',e=>e.preventDefault());
+for(const b of document.querySelectorAll('button'))b.addEventListener('touchstart',e=>{if(e.cancelable&&b.id!=='accept'&&b.id!=='start'&&b.id!=='cam')e.preventDefault()},{passive:false});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const k in touch)touch[k]=0});
