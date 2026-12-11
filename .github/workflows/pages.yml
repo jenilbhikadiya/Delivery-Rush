@@ -1,8 +1,9 @@
 name: Deploy web app to GitHub Pages
 
+# Pages currently serves the main branch directly (root index.html redirects to www/).
+# This workflow is only needed if Settings > Pages > Source is switched to "GitHub Actions";
+# then run it by hand or add a push trigger.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

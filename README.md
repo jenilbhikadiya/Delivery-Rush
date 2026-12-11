@@ -11,7 +11,8 @@ Hand-written WebGL 1, no libraries, no outside assets. Packaged for Android and 
 | `android/` | Native Android project (portrait, immersive fullscreen, screen kept awake). |
 | `ios/` | Native iOS project (portrait, status bar hidden, screen kept awake, Swift Package Manager, no CocoaPods). |
 | `capacitor.config.json` | App id `com.jenilbhikadiya.deliveryrush`, name, web dir. |
-| `.github/workflows/pages.yml` | Deploys `www/` to GitHub Pages on every push to `main` (for the installable web app). |
+| `index.html`, `.nojekyll` | GitHub Pages entry (branch deploy from `main`): redirects to `www/`. |
+| `.github/workflows/pages.yml` | Optional Actions-based Pages deploy of `www/` (manual run). |
 | `.github/workflows/mobile-build.yml` | CI: builds a debug APK and an unsigned iOS Simulator app on every push. |
 
 ## Play in a browser
@@ -22,8 +23,8 @@ npm run serve        # http://localhost:8080   (?demo=1 runs the autopilot demo)
 
 ## Install on iPhone or Android without building (web app)
 
-The game is also an installable, offline web app (PWA). Once `.github/workflows/pages.yml` has deployed it
-(Settings > Pages > Source: **GitHub Actions**, then merge to `main`), open the Pages URL:
+The game is also an installable, offline web app (PWA). GitHub Pages serves the `main` branch; the root `index.html` sends visitors to `www/`.
+Open https://jenilbhikadiya.github.io/Delivery-Rush/www/ :
 
 - **iPhone / iPad:** open the link in **Safari**, tap **Share**, then **Add to Home Screen**. Launch it from the new icon; it runs fullscreen and works offline after the first load.
 - **Android:** open the link in Chrome, tap the menu, then **Install app** (or **Add to Home screen**).
