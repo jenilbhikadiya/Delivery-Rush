@@ -98,7 +98,7 @@ vec3 brdf(vec3 N,vec3 V,vec3 L,vec3 alb,float rough,vec3 F0,out vec3 spec){
   return alb*nl*(1.-F);
 }
 // analytic street lamps (lamps sit on a regular grid along every road)
-const vec3 LAMPC=vec3(1.,.66,.36)*38.;
+const vec3 LAMPC=vec3(1.,.66,.36)*11.;
 vec3 lampAt(vec3 lp,vec3 p,vec3 N,vec3 V,vec3 alb,float rough,vec3 F0){
   vec3 L=lp-p;float d2=dot(L,L);
   if(d2>380.)return vec3(0.);
@@ -195,7 +195,7 @@ void main(){
     float fx=fract((abs(N.x)>.5?vW.z:vW.x)/5.5);
     alb=vec3(.03,.04,.05); rough=.05; refl=1.;
     if(fx<.06){alb=vC;rough=.6;refl=0.;}
-    else{ vec3 ic=h>.5?vec3(1.,.82,.6):vec3(.8,.92,1.); emis=ic*(.15+uNight*(2.+2.*h))*smoothstep(.3,1.2,vW.y)*(h>.15?1.:0.); }
+    else{ vec3 ic=h>.5?vec3(1.,.82,.6):vec3(.8,.92,1.); emis=ic*(.12+uNight*(.9+1.1*h))*smoothstep(.3,1.2,vW.y)*(h>.15?1.:0.); }
   } else if(m==16){ emis=vC*(1.2+uNight*7.); alb=vec3(.05);
   } else if(m==17){ rough=.92; alb=vC;
   } else if(m==18){ float n=hash12(floor(vW.xz*6.));alb=vC*(.85+.25*n);rough=.95;

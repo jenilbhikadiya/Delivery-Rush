@@ -215,6 +215,7 @@ function sceneDraw(planes, pass, eye) {
     drawM(PEDM.leg, M4.chain(base, M4.T(0, .85, .09), M4.RZ(sw)));
     drawM(PEDM.leg, M4.chain(base, M4.T(0, .85, -.09), M4.RZ(-sw)));
   }
+  drawProps(pass, eye, planes);
   const fpVis = pass === 'main' && sstep(G.camTP) < .12 && CAM.aer < .05;
   if (!fpVis || pass === 'shadow') drawM(PLAYER_MESH[G.veh], playerMatrix());
   // parked plane at the airport
@@ -229,16 +230,16 @@ function setLights(u, isRefl) {
     const fx = Math.cos(pl.h), fz = Math.sin(pl.h);
     if (on > .05) {
       const hl = VEH(G.veh).kind === 'four' ? 1.4 : 1.0; const hc = (G.upg[G.veh] && G.upg[G.veh].lights) ? 1.6 : 1;
-      add([pl.x + fx * 1.2, hl, pl.z + fz * 1.2], 45, shade([1, .95, .85], 120 * on * hc), V.norm([fx, -.12, fz]), .82);
+      add([pl.x + fx * 1.2, hl, pl.z + fz * 1.2], 45, shade([1, .95, .85], 30 * on * hc), V.norm([fx, -.12, fz]), .82);
       // nearest car headlights
       const list = cars.map(c => { const [x, z, h] = carPos(c); return { c, x, z, h, d: Math.hypot(x - pl.x, z - pl.z) }; }).filter(o => o.d < 90).sort((a, b) => a.d - b.d);
       for (const o of list) {
         if (lp.length / 4 >= maxL - 1) break;
         const cfx = Math.cos(o.h), cfz = Math.sin(o.h);
-        add([o.x + cfx * (o.c.L / 2 + .2), .8, o.z + cfz * (o.c.L / 2 + .2)], 32, shade([1, .92, .8], 70 * on), V.norm([cfx, -.1, cfz]), .8);
+        add([o.x + cfx * (o.c.L / 2 + .2), .8, o.z + cfz * (o.c.L / 2 + .2)], 32, shade([1, .92, .8], 22 * on), V.norm([cfx, -.1, cfz]), .8);
       }
     }
-    if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { const col = G.state === 'pickup' ? [1, .5, .15] : [.2, 1, .4]; add([G.target[0], 2, G.target[1]], 14, shade(col, 10 + 30 * on), [0, -1, 0], -2); }
+    if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { const col = G.state === 'pickup' ? [1, .5, .15] : [.2, 1, .4]; add([G.target[0], 2, G.target[1]], 14, shade(col, 4 + 8 * on), [0, -1, 0], -2); }
   } else if (G.mode === 'flight') {
     if (on > .05) add([pl.x + Math.cos(pl.h) * 10, pl.y, pl.z + Math.sin(pl.h) * 10], 250, shade([1, .95, .85], 600 * on), V.norm([Math.cos(pl.h), -.3, Math.sin(pl.h)]), .9);
   }

@@ -29,17 +29,17 @@ function computeLighting() {
   if (snow) { L.gndAmb = mixc(L.gndAmb, L.skyAmb, .6); }
   const r = W.rain, cl = Math.max(W.cloud, r);
   const grey = c => { const g = (c[0] + c[1] + c[2]) / 3; return mixc(c, [g, g, g * 1.05], r * .75); };
-  L.zenith = shade(grey(L.zenith), 1 - r * .55); L.horizon = shade(grey(L.horizon), 1 - r * .45); L.fogCol = shade(grey(L.fogCol), 1 - r * .35);
-  L.skyAmb = shade(grey(L.skyAmb), 1 - r * .25); L.sunCol = shade(L.sunCol, 1 - cl * .72); L.sunGlow = shade(L.sunGlow, 1 - r * .7);
+  L.zenith = shade(grey(L.zenith), 1 - r * .35); L.horizon = shade(grey(L.horizon), 1 - r * .25); L.fogCol = shade(grey(L.fogCol), 1 - r * .35);
+  L.skyAmb = shade(grey(L.skyAmb), 1 + r * .15); L.sunCol = shade(L.sunCol, 1 - cl * .6); L.sunGlow = shade(L.sunGlow, 1 - r * .7);
   L.night = clamp(1 - (e + .08) / .2, 0, 1);
   // street lamps & windows come on earlier when overcast
-  L.lampsOn = clamp(L.night + r * .5 * (1 - L.night) * .8, 0, 1);
+  L.lampsOn = clamp(L.night + r * .3 * (1 - L.night), 0, 1);
   L.sun = sun; L.moon = moon;
   if (e > -.03) { L.keyDir = sun; L.keyCol = shade(L.sunCol, sstep((e + .03) / .1)); L.shadowK = 1 - r * .5; }
   else { L.keyDir = moon; L.keyCol = shade([.16, .2, .32], sstep((-e - .03) / .1) * (1 - cl * .7)); L.shadowK = .7 * (1 - cl); }
   L.cloud = cl; L.rain = r; L.wet = W.wet; L.flash = W.flash;
   L.fogD = (1 / 650) * (1 + r * 2.6) * (CITY.def && CITY.def.biome === 'desert' ? 1.4 : 1) * (G.mode === 'flight' ? .25 : 1);
-  L.exposure = lerp(1.0, 2.0, L.night) * (1 + r * .15);
+  L.exposure = lerp(1.0, 1.6, L.night) * (1 + r * .3 * (1 - L.night));
   L.grade = mixc(mixc([1.02, 1, .97], [.92, .98, 1.08], L.night), [.95, .98, 1.02], r);
   return L;
 }
@@ -83,6 +83,7 @@ function updCars(dt) {
     const ax = pl.x - cx, az = pl.z - cz, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx);
     const reach = c.L / 2 + 6;
     if (G.mode === 'city' && ah > 0 && ah < reach + 5 && lt < 2.6) { tv = ah < reach ? 0 : 2; if (ah < reach && Math.abs(pl.v) < 1 && (c.honk -= dt) < 0) { c.honk = 4 + rnd() * 5; Audio2.horn(cx, cz); } }
+    tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz));
     for (const o of cars) { if (o === c || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
     const pv = c.v;
     c.v += clamp(tv - c.v, -12 * dt, 3 * dt); c.s += c.v * c.dir * dt;

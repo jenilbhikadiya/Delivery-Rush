@@ -47,7 +47,7 @@ function loadCity(id, keepPlayer) {
   G.city = def.id; if (!G.visited.includes(def.id)) { G.visited.push(def.id); checkAch(); }
   generateCity(def);
   if (R.q) buildPrograms();
-  spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20);
+  spawnProps(); spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20);
   if (!keepPlayer) {
     const ap = CITY.airport;
     Object.assign(pl, { x: ap.pickup[0] - 20, z: -20, h: Math.PI / 2 * -1, v: 0, steer: 0, lean: 0, y: 0, pitch: 0, roll: 0 });
@@ -472,7 +472,7 @@ function step(dt) {
     if (UI.intro) { const e = G.t - G.startAt; CAM.aer = 1 - sstep(e / 2.5); $('hud').style.opacity = sstep((e - 2) / .5); if (e > 2.6) { UI.intro = 0; CAM.aer = 0; if (!G.order) G.nextOffer = G.t + .5; } }
     updWeather(dt);
     if (G.mode === 'flight') updFlight(dt); else if (G.mode === 'city') updPlayer(dt);
-    updCars(dt); updPeds(dt); updGame(dt); updParticles(dt);
+    updProps(dt); updCars(dt); updPeds(dt); updGame(dt); updParticles(dt);
   }
   dynamicRes(dt);
   render(paused ? 0 : dt); if (G.mode !== 'menu' || DEMO) hud(); if (DEMO) applyDemoUI();
@@ -502,6 +502,7 @@ function boot() {
   G.camTPgoal = G.settings.cam || (VEH(G.veh).kind === 'four' ? 1 : 0); G.camTP = G.camTPgoal;
   UI.init();
   if (DEMO) {
+    document.body.classList.add('demo');
     G.mode = 'city'; G.state = 'idle'; G.nextOffer = 0; $('hud').style.opacity = 0; $('title').classList.remove('hide'); $('menuBtns').style.display = 'none';
     pl.x = 16; pl.z = 37.5; pl.h = 0;
     if (QS.has('flight')) { startFlight(CITIES[1], null); }

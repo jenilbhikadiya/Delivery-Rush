@@ -125,11 +125,11 @@ const CITIES = [
 // ---------------- vehicles ----------------
 // kind: 'two' (leaning two-wheeler), 'four' (car-like), 'plane'
 const VEHICLES = [
-  { id: 'cycle', name: 'City Cycle', kind: 'two', rank: 1, cost: 0, top: 8.5, acc: 3.0, steer: 2.1, grip: 1, cap: 1, maxKg: 6, desc: 'Silent and free. +30% eco tip, only short trips (under 700 m).', eco: 1, maxDist: 700 },
-  { id: 'scooter', name: 'Scooter 110', kind: 'two', rank: 1, cost: 0, top: 14, acc: 4.2, steer: 1.75, grip: 1, cap: 1, maxKg: 10, desc: 'Your reliable starter ride for food orders.' },
-  { id: 'moto', name: 'Street 250', kind: 'two', rank: 8, cost: 9000, top: 21, acc: 6.2, steer: 1.9, grip: 1.1, cap: 2, maxKg: 25, desc: 'Fast motorbike. Handles food and small parcels.' },
-  { id: 'van', name: 'Cargo Van', kind: 'four', rank: 16, cost: 32000, top: 18, acc: 4.0, steer: 1.25, grip: .9, cap: 4, maxKg: 400, desc: 'Bulk orders, catering and parcels up to 400 kg.' },
-  { id: 'truck', name: 'Heavy Truck', kind: 'four', rank: 30, cost: 120000, top: 14.5, acc: 2.6, steer: .95, grip: .85, cap: 8, maxKg: 4000, desc: 'Freight runs worth big money. Wide turns, slow brakes.' },
+  { id: 'cycle', name: 'City Cycle', kind: 'two', rank: 1, cost: 0, top: 10, acc: 3.4, steer: 2.1, grip: 1, cap: 1, maxKg: 6, desc: 'Silent and free. +30% eco tip, only short trips (under 700 m).', eco: 1, maxDist: 700 },
+  { id: 'scooter', name: 'Scooter 110', kind: 'two', rank: 1, cost: 0, top: 16.5, acc: 5, steer: 1.75, grip: 1, cap: 1, maxKg: 10, desc: 'Your reliable starter ride for food orders.' },
+  { id: 'moto', name: 'Street 250', kind: 'two', rank: 8, cost: 9000, top: 27, acc: 7.5, steer: 1.9, grip: 1.1, cap: 2, maxKg: 25, desc: 'Fast motorbike. Handles food and small parcels.' },
+  { id: 'van', name: 'Cargo Van', kind: 'four', rank: 16, cost: 32000, top: 22, acc: 4.8, steer: 1.25, grip: .9, cap: 4, maxKg: 400, desc: 'Bulk orders, catering and parcels up to 400 kg.' },
+  { id: 'truck', name: 'Heavy Truck', kind: 'four', rank: 30, cost: 120000, top: 18, acc: 3.0, steer: .95, grip: .85, cap: 8, maxKg: 4000, desc: 'Freight runs worth big money. Wide turns, slow brakes.' },
   { id: 'plane', name: 'Cargo Plane', kind: 'plane', rank: 6, cost: 45000, top: 75, acc: 9, steer: .6, grip: 1, cap: 99, maxKg: 20000, desc: 'Intercity air cargo between airports. Unlocks travel across the planet.' },
 ];
 const VEH = id => VEHICLES.find(v => v.id === id);
