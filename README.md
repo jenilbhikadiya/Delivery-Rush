@@ -46,7 +46,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 ### iOS
 
-Needs a Mac with Xcode 26+ and an Apple ID.
+Needs a Mac with a current Xcode (see the Capacitor docs for the minimum version) and an Apple ID.
 
 ```sh
 npx cap open ios
