@@ -1,7 +1,29 @@
 # Delivery Rush
 
-A 3D food-delivery bike game: accept an order, ride to the restaurant, deliver before the timer runs out.
-Hand-written WebGL 1, no libraries, no outside assets. Packaged for Android and iOS with [Capacitor](https://capacitorjs.com).
+A planet-wide 3D delivery career game. Ride a cycle, scooter, motorbike, cargo van or heavy truck through 12 procedurally
+generated cities (India, UAE, Japan, Norway, Brazil, UK, USA, Kenya, France, Canada, Australia and a future city), and fly
+a cargo plane between their airports. Endless career: 100+ ranks, contracts, upgrades, achievements and a local save.
+
+Custom WebGL 2 engine with no libraries and no outside assets: HDR rendering, physically based lighting, soft PCF shadows,
+planar wet-road reflections, SSAO, bloom, ACES tone mapping, a day/night cycle with analytic street lighting, rain, storms
+and lightning, GPU rain particles, traffic, pedestrians and street obstacles. All audio is synthesized with WebAudio.
+Quality tiers (Low/Medium/High/Ultra) plus dynamic resolution keep it smooth on Android and iOS.
+
+### Code map (`www/js/`)
+
+| File | What it does |
+| --- | --- |
+| `core.js` | Math, WebGL 2 context, shader/FBO helpers, save storage |
+| `shaders.js` | All GLSL: PBR world shader, sky, rain, particles, bloom, SSAO, composite |
+| `world.js` | Geometry builder, city and vehicle definitions, procedural city generator, meshes |
+| `sim.js` | Time of day, weather, traffic, pedestrians, vehicle and flight physics, particles |
+| `props.js` | Roadworks, parked cars, speed pads, coins, cows |
+| `render.js` | Render passes, quality tiers, dynamic resolution, camera |
+| `audio.js` | Synthesized engine, rain, thunder, horns and UI sounds |
+| `game.js` | Career, orders, contracts, garage, world map, HUD, input, main loop, `?demo=1` |
+
+Debug URL options: `?demo=1` autopilot, `?q=0..3` quality, `?time=dawn|noon|sunset|night`, `?weather=clear|rain|storm`,
+`?city=sakura`, `?veh=moto`, `?flight=1`, `?fps`. Packaged for Android and iOS with [Capacitor](https://capacitorjs.com).
 
 ## Layout
 

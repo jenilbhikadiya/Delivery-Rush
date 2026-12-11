@@ -195,7 +195,7 @@ void main(){
     float fx=fract((abs(N.x)>.5?vW.z:vW.x)/5.5);
     alb=vec3(.03,.04,.05); rough=.05; refl=1.;
     if(fx<.06){alb=vC;rough=.6;refl=0.;}
-    else{ vec3 ic=h>.5?vec3(1.,.82,.6):vec3(.8,.92,1.); emis=ic*(.12+uNight*(.9+1.1*h))*smoothstep(.3,1.2,vW.y)*(h>.15?1.:0.); }
+    else{ vec3 ic=h>.5?vec3(1.,.82,.6):vec3(.8,.92,1.); emis=ic*(.08+uNight*(.5+.6*h))*smoothstep(.3,1.2,vW.y)*(h>.15?1.:0.); }
   } else if(m==16){ emis=vC*(1.2+uNight*7.); alb=vec3(.05);
   } else if(m==17){ rough=.92; alb=vC;
   } else if(m==18){ float n=hash12(floor(vW.xz*6.));alb=vC*(.85+.25*n);rough=.95;

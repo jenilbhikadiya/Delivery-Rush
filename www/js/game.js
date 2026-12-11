@@ -50,7 +50,7 @@ function loadCity(id, keepPlayer) {
   spawnProps(); spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20);
   if (!keepPlayer) {
     const ap = CITY.airport;
-    Object.assign(pl, { x: ap.pickup[0] - 20, z: -20, h: Math.PI / 2 * -1, v: 0, steer: 0, lean: 0, y: 0, pitch: 0, roll: 0 });
+    Object.assign(pl, { x: Math.round(EXT / 2 / S) * S + 3, z: -20, h: Math.PI / 2 * -1, v: 0, steer: 0, lean: 0, y: 0, pitch: 0, roll: 0 });
     pl.h = -Math.PI / 2 + Math.PI; // face north into the city
   }
   G.state = 'idle'; G.order = null; G.offer = null; G.target = null; G.route = []; G.nextOffer = G.t + 3;
@@ -293,7 +293,7 @@ const UI = {
     for (const up of UPGRADES) {
       const lv = vu[up.id] || 0, max = up.max || 5; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50;
       const req = lv * 6 + 1;
-      h += `<div class="item"><div><b>${up.name} ${'▮'.repeat(lv)}${'▯'.repeat(max - lv)}</b><small>${up.desc}</small></div>${lv >= max ? '<span class="tag on">MAX</span>' : G.rank < req ? `<span class="tag">Rank ${req}</span>` : `<button data-up="${up.id}" ${G.cash < cost ? 'disabled' : ''}>${money(cost)}</button>`}</div>`;
+      h += `<div class="item"><div><b>${up.name} ${'●'.repeat(lv)}${'○'.repeat(max - lv)}</b><small>${up.desc}</small></div>${lv >= max ? '<span class="tag on">MAX</span>' : G.rank < req ? `<span class="tag">Rank ${req}</span>` : `<button data-up="${up.id}" ${G.cash < cost ? 'disabled' : ''}>${money(cost)}</button>`}</div>`;
     }
     h += '<div class="sect">Paint</div><div class="sw">' + PAINTS.map(p => `<i data-paint="${p}" style="background:${p}" class="${G.paint === p ? 'on' : ''}"></i>`).join('') + '</div>';
     h += '<div class="sect">Rider jacket</div><div class="sw">' + PAINTS.map(p => `<i data-jacket="${p}" style="background:${p}" class="${G.jacket === p ? 'on' : ''}"></i>`).join('') + '</div>';
