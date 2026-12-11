@@ -327,7 +327,7 @@ function generateCity(def) {
   }
   // airport south of the city
   const ap = { x: EXT / 2, z: -110, pickup: [EXT / 2, -40] };
-  g.bx(EXT / 2, -.12, -75, 340, .1, 90, hex('#5a5d63'), 4);
+  g.bx(EXT / 2, -.12, -66, 340, .1, 120, hex('#55585e'), 18);
   g.bx(EXT / 2, -.1, -150, 600, .1, 40, hex('#34363b'), 2);
   for (let k = -14; k <= 14; k++) g.bx(EXT / 2 + k * 20, -.04, -150, 9, .02, .6, hex('#e8e8e8'), 0);
   for (let k = -28; k <= 28; k++) { g.bx(EXT / 2 + k * 10, .02, -131, .4, .3, .4, [2, 1.6, .6], 8); g.bx(EXT / 2 + k * 10, .02, -169, .4, .3, .4, [2, 1.6, .6], 8); }
