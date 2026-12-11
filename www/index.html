@@ -5,6 +5,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Delivery Rush">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Delivery Rush</title>
 <meta name="claude:search" content="A playable 3D food-delivery bike game set in a low-poly city, rendered with a hand-written WebGL engine with real-time shadows and traffic. The player accepts orders on a phone, rides to the restaurant, then delivers to the customer before the timer runs out. Touch buttons for phones and arrow keys on desktop, with a minimap and a first-person or chase camera.">
 <style>#start{z-index:5}</style>
@@ -531,4 +535,7 @@ else{CAM.aerMode='city';CAM.aer=1;$('title').style.opacity=1;$('hud').style.opac
   if(!started){G.t+=dt;render()}
   else{const e=G.t-G.startAt;CAM.aer=1-sstep(e/2.5);$('title').style.opacity=1-sstep(e/.8);$('hud').style.opacity=sstep((e-2)/.5);if(e>2.6&&!G.firstOffer){G.firstOffer=1;startOffer()}step(dt)}
   requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+// Offline web app: register the service worker on https/localhost only, never inside the native Capacitor apps.
+if('serviceWorker' in navigator&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())&&(location.protocol==='https:'||location.hostname==='localhost'))
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>

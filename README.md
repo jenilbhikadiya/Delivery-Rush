@@ -11,6 +11,7 @@ Hand-written WebGL 1, no libraries, no outside assets. Packaged for Android and 
 | `android/` | Native Android project (portrait, immersive fullscreen, screen kept awake). |
 | `ios/` | Native iOS project (portrait, status bar hidden, screen kept awake, Swift Package Manager, no CocoaPods). |
 | `capacitor.config.json` | App id `com.jenilbhikadiya.deliveryrush`, name, web dir. |
+| `.github/workflows/pages.yml` | Deploys `www/` to GitHub Pages on every push to `main` (for the installable web app). |
 | `.github/workflows/mobile-build.yml` | CI: builds a debug APK and an unsigned iOS Simulator app on every push. |
 
 ## Play in a browser
@@ -18,6 +19,16 @@ Hand-written WebGL 1, no libraries, no outside assets. Packaged for Android and 
 ```sh
 npm run serve        # http://localhost:8080   (?demo=1 runs the autopilot demo)
 ```
+
+## Install on iPhone or Android without building (web app)
+
+The game is also an installable, offline web app (PWA). Once `.github/workflows/pages.yml` has deployed it
+(Settings > Pages > Source: **GitHub Actions**, then merge to `main`), open the Pages URL:
+
+- **iPhone / iPad:** open the link in **Safari**, tap **Share**, then **Add to Home Screen**. Launch it from the new icon; it runs fullscreen and works offline after the first load.
+- **Android:** open the link in Chrome, tap the menu, then **Install app** (or **Add to Home screen**).
+
+After changing files in `www/`, bump `VERSION` in `www/sw.js` so installed copies pick up the update.
 
 ## Get the Android APK without building
 
