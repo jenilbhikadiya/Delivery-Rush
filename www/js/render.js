@@ -334,7 +334,17 @@ function render(dt) {
     const d = Math.hypot(G.target[0] - CAM.eye[0], G.target[1] - CAM.eye[2]); gl.uniform1f(u.uAlpha, .22 * clamp(d / 25, .25, 1)); drawM(MESH.MARK, M4.T(G.target[0], 0, G.target[1]));
     gl.uniform1f(u.uAlpha, .55 + .3 * pulse); drawM(MESH.RING, M4.chain(M4.T(G.target[0], 0, G.target[1]), M4.RY(G.t * .8), M4.S(1 + pulse * .12, 1, 1 + pulse * .12)));
   }
-  if (G.mode === 'city' && G.state === 'idle' && G.offers && G.offers.length) { }
+  // traffic signal lamps
+  if (G.mode === 'city' && CITY.signals) {
+    gl.uniform1f(u.uAlpha, 1); gl.uniform1f(u.uEmis, 3.5); const sx = sigState('x'), sz = sigState('z');
+    const col = st => st === 'g' ? [.1, 1, .3] : st === 'y' ? [1, .6, .05] : [1, .08, .05];
+    for (const [x, z, sd] of CITY.signals) {
+      if (Math.abs(x - CAM.eye[0]) > 140 || Math.abs(z - CAM.eye[2]) > 140) continue;
+      const yo = sx === 'g' ? 3.55 : sx === 'y' ? 3.85 : 4.15, yz = sz === 'g' ? 3.55 : sz === 'y' ? 3.85 : 4.15;
+      gl.uniform3fv(u.uTint, col(sx)); drawM(MESH.LAMP, M4.T(x - sd * .17, yo, z));
+      gl.uniform3fv(u.uTint, col(sz)); drawM(MESH.LAMP, M4.T(x, yz, z - sd * .17));
+    }
+  }
   if (G.mode === 'flight') {
     gl.uniform1f(u.uEmis, 4);
     FL.route.forEach((hp, i) => {

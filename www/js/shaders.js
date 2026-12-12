@@ -137,25 +137,71 @@ void main(){
   vec3 V=normalize(uEye-vW);
   float wetK=0.;
   if(uReflPass>.5&&vW.y<.22)discard;
-  if(m==1){ // building wall with windows
+  if(m==1||(m>=20&&m<=22)){ // building facades: 1 plaster, 20 brick, 21 concrete, 22 glass curtain wall
     rough=.9;
-    if(abs(N.y)<.5&&vW.y>3.7){
-      float u=abs(N.x)>.5?vW.z:vW.x; float y=vW.y-3.7;
-      vec2 cell=vec2(floor(u/2.6),floor(y/3.2)); vec2 f=vec2(fract(u/2.6),fract(y/3.2));
-      float bid=hash12(floor(vW.xz/9.)+N.xz*7.);
-      if(f.x>.16&&f.x<.84&&f.y>.2&&f.y<.82){
+    float dcam=length(vW-uEye);
+    if(abs(N.y)<.5){
+      vec3 T=abs(N.x)>.5?vec3(0.,0.,sign(N.x)):vec3(-sign(N.z),0.,0.);
+      float u=dot(vW,T); float yb=vW.y;
+      // weathering: dirt at the base, rain streaks
+      float streak=fbm(vec2(u*2.1,yb*.12))*smoothstep(0.,20.,yb);
+      alb*=mix(.72,1.,smoothstep(.3,4.,yb))*(.92+.12*streak);
+      if(m==20){ // brick
+        float fade=smoothstep(70.,25.,dcam);
+        float row=floor(yb/.085); float bx=u/.25+mod(row,2.)*.5;
+        vec2 bf=vec2(fract(bx),fract(yb/.085));
+        float mort=1.-smoothstep(.0,.06,bf.x)*smoothstep(1.,.94,bf.x)*smoothstep(0.,.14,bf.y)*smoothstep(1.,.86,bf.y);
+        float bh=hash12(vec2(floor(bx),row));
+        alb=mix(alb,alb*(.78+.4*bh),fade); alb=mix(alb,vec3(.55,.52,.48),mort*fade*.85); rough=.92;
+      } else if(m==21){ // concrete panels
+        float jy=abs(fract((yb-.5)/3.2)-.5), jx=abs(fract(u/5.2)-.5);
+        float joint=smoothstep(.49,.495,max(jy,jx)); alb*=1.-joint*.35; alb*=.9+.15*fbm(vec2(u,yb)*.6); rough=.85;
+      }
+      bool glassW=m==22;
+      float cw=glassW?1.6:2.6, ch=glassW?3.4:3.2, y0=glassW?3.6:3.7;
+      if(yb>y0){
+        float y=yb-y0;
+        vec2 cell=vec2(floor(u/cw),floor(y/ch)); vec2 f=vec2(fract(u/cw),fract(y/ch));
+        float wx0=glassW?.03:.18, wx1=glassW?.97:.82, wy0=glassW?.22:.24, wy1=glassW?.98:.8;
+        float fr=glassW?.015:.035; // frame width (cell units)
         float h=hash12(cell+N.xz*13.1+floor(vW.xz/40.)*3.7);
-        alb=mix(vec3(.02,.03,.045),vec3(.08,.11,.15),h); rough=.06; refl=1.;
-        float lit=step(h*1.15,uNight*.78+.04*sin(uTime*.05+h*40.));
-        vec3 wc=h>.66?vec3(1.,.78,.5):h>.33?vec3(1.,.9,.75):vec3(.65,.8,1.);
-        if(fract(h*37.)>.93) wc=vec3(.45,.6,1.)*(.7+.3*sin(uTime*7.+h*20.));
-        float edge=smoothstep(.16,.24,f.x)*smoothstep(.84,.76,f.x)*smoothstep(.2,.3,f.y)*smoothstep(.82,.74,f.y);
-        emis=wc*lit*(1.6+2.2*fract(h*13.))*edge*uNight;
-        // curtain
-        if(fract(h*7.3)>.5&&f.y>.6) emis*=.4;
-      } else if(f.y<.2&&f.y>.12&&f.x>.12&&f.x<.88){alb*=1.25;}
-      else alb*=(.94+.08*bid);
-      float ff=fract(y/3.2); if(ff<.04) alb*=.7;
+        float hb=hash12(floor(vW.xz/12.)+N.xz*3.3);
+        if(f.x>wx0-fr&&f.x<wx1+fr&&f.y>wy0-fr*1.5&&f.y<wy1+fr){
+          if(f.x>wx0&&f.x<wx1&&f.y>wy0&&f.y<wy1){
+            // ---- interior mapping: ray-trace a room behind the glass ----
+            vec2 q=vec2((f.x-wx0)/(wx1-wx0),(f.y-wy0)/(wy1-wy0));
+            float rw=cw*(wx1-wx0), rh=ch*(wy1-wy0), D=3.5+2.*fract(h*5.1);
+            vec3 pr=vec3(q.x*rw,q.y*rh,0.); vec3 dr=vec3(dot(-V,T),-V.y,dot(-V,-N)); dr.z=max(dr.z,.05);
+            float tx=dr.x>0.?(rw-pr.x)/dr.x:-pr.x/min(dr.x,-1e-4);
+            float ty=dr.y>0.?(rh-pr.y)/dr.y:-pr.y/min(dr.y,-1e-4);
+            float tz=D/dr.z; float t=min(tx,min(ty,tz)); vec3 hp=pr+dr*t;
+            vec3 wallc=mix(vec3(.75,.7,.6),vec3(.55,.65,.72),fract(h*3.7)); if(fract(h*11.)>.7) wallc=vec3(.7,.75,.62);
+            vec3 ic;
+            if(t==tz){ ic=wallc*.9; if(abs(hp.x-rw*.5)<rw*.22&&hp.y<rh*.55&&fract(h*17.)>.4) ic=vec3(.25,.18,.12); }
+            else if(t==tx) ic=wallc*.7;
+            else if(dr.y>0.) ic=vec3(.85,.84,.8); else ic=mix(vec3(.32,.22,.14),vec3(.5,.48,.45),fract(h*23.));
+            float depthK=exp(-hp.z*.18);
+            float lit=step(h*1.12,uNight*.8+.03*sin(uTime*.05+h*40.));
+            vec3 lc=h>.6?vec3(1.,.78,.52):h>.25?vec3(1.,.9,.78):vec3(.7,.82,1.);
+            vec3 dayI=ic*(uSkyAmb*.55+uKeyCol*.04)*depthK;
+            vec3 nightI=ic*lc*(1.1+1.4*fract(h*13.))*(t==ty&&dr.y>0.?1.6:1.)*depthK;
+            if(fract(h*37.)>.94) nightI=vec3(.35,.5,1.)*(.6+.4*sin(uTime*7.+h*20.))*depthK;
+            emis=dayI*(1.-uNight*.7)+nightI*lit*uNight;
+            // curtains / blinds in the glass plane
+            float cur=fract(h*7.3);
+            if(cur>.55){ float cm=smoothstep(.2,.17,q.x)+smoothstep(.8,.83,q.x); vec3 cc=mix(vec3(.75,.68,.55),vec3(.55,.2,.18),fract(h*31.)); emis=mix(emis,cc*(uSkyAmb*.5+lit*uNight*lc*.9),clamp(cm,0.,1.)); }
+            else if(cur<.18){ float bl=step(.5,fract(q.y*14.))*step(.35,q.y); emis=mix(emis,vec3(.8,.78,.72)*(uSkyAmb*.5+lit*uNight*lc*.6),bl*.85); }
+            alb=vec3(.015,.02,.025); rough=.04; refl=1.; metal=0.;
+            if(!glassW&&abs(q.x-.5)<.012) {alb=vec3(.85);emis=vec3(0.);rough=.5;refl=0.;} // mullion
+            if(glassW) alb=mix(vec3(.02,.03,.04),vC*.25,.3);
+          } else { // frame
+            alb=glassW?vec3(.12,.13,.15):(hb>.5?vec3(.88,.87,.84):vec3(.18,.18,.2)); rough=.45; metal=glassW?1.:0.;
+          }
+          // sill
+          if(!glassW&&f.y<wy0-fr*.2&&f.y>wy0-fr*1.6) {alb=vec3(.8,.78,.74);rough=.6;}
+        } else if(glassW){ alb=vC*.35; rough=.25; metal=.6; refl=1.; } // spandrel panels
+        else if(f.y<.06) alb*=.82; // floor line
+      }
     }
   } else if(m>=2&&m<=4){ // roads
     float n=fbm(vW.xz*1.7)*.6+hash12(floor(vW.xz*14.))*.4; alb=vC*(.78+.3*n); rough=.78;

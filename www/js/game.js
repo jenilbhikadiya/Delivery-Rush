@@ -16,7 +16,7 @@ const PAINTS = ['#2d3e50', '#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#16a085'
 const TIERCOST = { cycle: .3, scooter: .6, moto: 1, van: 1.8, truck: 3, plane: 4 };
 
 const G = {
-  t: 0, mode: 'menu', state: 'idle', cash: 500, xp: 0, rank: 1, orders: 0, ratingSum: 0, ratingN: 0, veh: 'scooter', owned: ['cycle', 'scooter'], upg: {},
+  t: 0, mode: 'menu', state: 'idle', cash: 500, xp: 0, rank: 1, orders: 0, ratingSum: 0, ratingN: 0, veh: 'scooter', owned: ['cycle', 'scooter'], upg: {}, dmg: {},
   city: 'chaipur', visited: ['chaipur'], contracts: [], ach: [], stats: { deliveries: 0, dist: 0, crashes: 0, earned: 0, perfect: 0, night: 0, rain: 0, air: 0, play: 0, bestStreak: 0 },
   streak: 0, settings: { quality: 'auto', sound: 1, time: 'auto', weather: 'auto', cam: 0, bright: 1 }, paint: '#2d3e50', jacket: '#1f9d55',
   timer: 0, route: [], wp: 0, target: null, dwell: 0, toastT: -9, offerT: -9, order: null, offer: null, camTP: 0, camTPgoal: 0, auto: DEMO, legStart: 0, nextOffer: 0, events: [], cashShown: null,
@@ -25,11 +25,11 @@ const G = {
 const ev = n => G.events.push({ t: +G.t.toFixed(3), n });
 function save() {
   if (DEMO) return;
-  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : G.veh, owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
+  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, dmg: G.dmg, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : G.veh, owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
 }
 function loadSave() {
   const s = Store.load(); if (!s) return;
-  for (const k of ['cash', 'xp', 'rank', 'orders', 'ratingSum', 'ratingN', 'veh', 'owned', 'upg', 'city', 'visited', 'contracts', 'ach', 'paint', 'jacket']) if (s[k] !== undefined) G[k] = s[k];
+  for (const k of ['dmg', 'cash', 'xp', 'rank', 'orders', 'ratingSum', 'ratingN', 'veh', 'owned', 'upg', 'city', 'visited', 'contracts', 'ach', 'paint', 'jacket']) if (s[k] !== undefined) G[k] = s[k];
   Object.assign(G.stats, s.stats || {}); Object.assign(G.settings, s.settings || {}); if (s.tod !== undefined) W.tod = s.tod;
   if (!CITIES.find(c => c.id === G.city)) G.city = 'chaipur';
   if (!VEH(G.veh)) G.veh = 'scooter';
@@ -289,6 +289,8 @@ const UI = {
       h += `<div class="item ${lock ? 'locked' : ''}"><div><b>${v.name}</b><small>${v.desc}<br>Top ${Math.round(v.top * 3.6)} km/h · carries ${v.maxKg >= 1000 ? v.maxKg / 1000 + ' t' : v.maxKg + ' kg'}</small></div>${btn}</div>`;
     }
     const vu = G.upg[cur] || {}; const tc = TIERCOST[cur] || 1;
+    const dm = Math.round(G.dmg[cur] || 0), rep = Math.round(dm * 12 * tc / 10) * 10;
+    h += `<div class="sect">Condition · ${VEH(cur).name}</div><div class="item"><div><b>${100 - dm}% health</b><small>${dm > 50 ? 'Damage is slowing you down' : 'Crashes damage your vehicle'}</small></div>${dm ? `<button data-repair="1" ${G.cash < rep ? 'disabled' : ''}>Repair ${money(rep)}</button>` : '<span class="tag on">Perfect</span>'}</div>`;
     h += `<div class="sect">Upgrades · ${VEH(cur).name}</div>`;
     for (const up of UPGRADES) {
       const lv = vu[up.id] || 0, max = up.max || 5; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50;
@@ -302,6 +304,7 @@ const UI = {
     body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const v = VEH(b.dataset.buy); if (G.cash >= v.cost) { G.cash -= v.cost; G.owned.push(v.id); if (v.kind !== 'plane') G.veh = v.id; Audio2.cash(); checkAch(); ensureContracts(); save(); this.garage(); } });
     body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (G.order && G.order.kg > VEH(b.dataset.use).maxKg) { toast('TOO HEAVY<small>Finish this order first</small>'); return; } G.veh = b.dataset.use; Audio2.click(); save(); this.garage(); });
     body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const id = b.dataset.up; const lv = (G.upg[cur] || {})[id] || 0; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50; if (G.cash >= cost) { G.cash -= cost; G.upg[cur] = Object.assign({}, G.upg[cur], { [id]: lv + 1 }); Audio2.cash(); save(); this.garage(); } });
+    body.querySelectorAll('[data-repair]').forEach(b => b.onclick = () => { const dm = G.dmg[cur] || 0, rep = Math.round(dm * 12 * tc / 10) * 10; if (G.cash >= rep) { G.cash -= rep; G.dmg[cur] = 0; Audio2.cash(); save(); this.garage(); } });
     body.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { G.paint = b.dataset.paint; rebuildPlayerMesh(); save(); this.garage(); });
     body.querySelectorAll('[data-jacket]').forEach(b => b.onclick = () => { G.jacket = b.dataset.jacket; rebuildPlayerMesh(); save(); this.garage(); });
   },
@@ -427,7 +430,7 @@ function hud() {
   setT('ofTime', Math.ceil(G.timer) + 's'); $('ofBar').style.width = (st === 'offer' ? G.timer / 15 * 100 : 0) + '%';
   const ta = G.t - G.toastT; $('toast').style.opacity = ta < 2.6 ? Math.min(1, ta * 6) * (1 - sstep((ta - 2.1) / .5)) : 0; $('toast').style.transform = `scale(${ta < 2.6 ? 1 + .25 * Math.max(0, 1 - ta * 5) : 1})`;
   const pr = st === 'picking' || st === 'dropping'; $('prog').style.opacity = pr ? 1 : 0; setT('progtxt', st === 'picking' ? 'Collecting from ' + (G.order ? G.order.rest.name : '') + '…' : 'Handing over to ' + (G.order ? G.order.cust : '') + '…'); $('progbar').style.width = (pr ? G.dwell / 1.4 * 100 : 0) + '%';
-  setT('kmh', Math.round(Math.abs(pl.v) * 3.6)); $('boostbar').style.width = (pl.boost * 100).toFixed(0) + '%';
+  setT('kmh', Math.round(Math.abs(pl.v) * 3.6)); { const hp = 100 - Math.round(G.dmg[G.veh] || 0); setT('hp', hp < 100 ? '🔧 ' + hp + '%' : ''); } $('boostbar').style.width = (pl.boost * 100).toFixed(0) + '%';
   if (fl) { setT('alt', Math.round(pl.y) + ' m'); }
   for (const [id, on] of [['bG', pl.thr > .5], ['bB', pl.brk > .3], ['bL', pl.steer < -.3], ['bR', pl.steer > .3], ['bN', pl.boosting > .3]]) $(id).classList.toggle('on', !!on);
   if (fl) { setT('bG', '▲'); setT('bB', '▼'); } else { setT('bG', 'GAS'); setT('bB', 'BRAKE'); }
