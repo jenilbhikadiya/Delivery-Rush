@@ -1,6 +1,6 @@
 // Offline support for the installed web app (PWA).
 // Bump VERSION whenever files in www/ change so players get the update.
-const VERSION = 'dr-v2';
+const VERSION = 'dr-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './js/core.js', './js/shaders.js', './js/world.js', './js/audio.js', './js/sim.js', './js/props.js', './js/render.js', './js/game.js'];

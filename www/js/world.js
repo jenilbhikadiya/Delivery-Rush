@@ -14,7 +14,7 @@ class GB {
   global() { this.cur = this.part(-1); return this; }
   vert(p, n, c, m) {
     const M = this.M; const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], z = M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14];
-    let nx = M[0] * n[0] + M[4] * n[1] + M[8] * n[2], ny = M[1] * n[0] + M[5] * n[1] + M[9] * n[2], nz = M[2] * n[0] + M[6] * n[1] + M[10] * n[2]; const l = Math.hypot(nx, ny, nz) || 1;
+    let nx = M[0] * n[0] + M[4] * n[1] + M[8] * n[2], ny = M[1] * n[0] + M[5] * n[1] + M[9] * n[2], nz = M[2] * n[0] + M[6] * n[1] + M[10] * n[2]; let l = Math.hypot(nx, ny, nz); if (!(l > 1e-6)) { nx = 0; ny = 1; nz = 0; l = 1; }
     const P = this.cur; P.v.push(x, y, z, nx / l, ny / l, nz / l, c[0], c[1], c[2], m);
     if (x < P.mn[0]) P.mn[0] = x; if (y < P.mn[1]) P.mn[1] = y; if (z < P.mn[2]) P.mn[2] = z;
     if (x > P.mx[0]) P.mx[0] = x; if (y > P.mx[1]) P.mx[1] = y; if (z > P.mx[2]) P.mx[2] = z;
@@ -184,6 +184,7 @@ function generateCity(def) {
   const roofC = snow ? hex('#eef3f7') : null;
 
   function building(x0, z0, x1, z1, h, out, col, opts = {}) {
+    const pick = a => a[(rng() * a.length) | 0];
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0 - .8, d = z1 - z0 - .8;
     g.at(cx, cz);
     const style = def.biome;
@@ -194,10 +195,35 @@ function generateCity(def) {
       g.cyl(cx, 3.5 + h + 4, cz, .15, 8, hex('#bbbbbb'), 13, 6);
       return;
     }
-    g.bx(cx, .2, cz, w, h, d, col, 1);
+    // facade material by city style and height
+    let fm = 1;
+    if (style === 'brick') fm = rng() < .8 ? 20 : 1;
+    else if (style === 'modern' || style === 'future') fm = h > 28 ? 22 : rng() < .5 ? 21 : 1;
+    else if (style === 'neon') fm = h > 30 ? 22 : rng() < .6 ? 21 : 1;
+    else if (style === 'snow') fm = rng() < .35 ? 20 : 1;
+    else if (style === 'coastal' || style === 'tropical') fm = h > 34 ? 22 : rng() < .25 ? 21 : 1;
+    else if (style === 'desert') fm = h > 30 ? 22 : 1;
+    if (fm === 22) col = hex(pick(['#5f7f99', '#4c6a80', '#7d95a8', '#3e5566', '#8aa0ae']));
+    if (fm === 20) col = hex(pick(['#8b3a2b', '#a0522d', '#7a3b2e', '#9e5b3a', '#6e3a2a', '#b5654a']));
+    if (fm === 21) col = hex(pick(['#b9b4aa', '#a9a49a', '#c8c2b5', '#9a978f']));
+    g.bx(cx, .2, cz, w, h, d, col, fm);
     g.bx(cx, .2, cz, w + .25, 3.4, d + .25, shade(col, .5), 15);
-    g.bx(cx, 3.5, cz, w + .35, .35, d + .35, shade(col, 1.12));
-    g.bx(cx, h + .2, cz, w + .3, .6, d + .3, roofC || shade(col, .85), 18);
+    g.bx(cx, 3.5, cz, w + .35, .35, d + .35, fm === 22 ? hex('#2b3238') : shade(col, 1.12), fm === 22 ? 13 : 0);
+    // roof slab + parapet walls + cornice
+    const rc2 = roofC || hex('#6a6862');
+    g.bx(cx, h + .2, cz, w, .25, d, rc2, 18);
+    const pc = fm === 22 ? hex('#3a4148') : shade(col, .92), pt = .25, ph = fm === 22 ? 1.2 : .9;
+    g.bx(cx, h + .2, cz - d / 2 + pt / 2, w + .1, ph, pt, pc, fm === 22 ? 13 : 0); g.bx(cx, h + .2, cz + d / 2 - pt / 2, w + .1, ph, pt, pc, fm === 22 ? 13 : 0);
+    g.bx(cx - w / 2 + pt / 2, h + .2, cz, pt, ph, d, pc, fm === 22 ? 13 : 0); g.bx(cx + w / 2 - pt / 2, h + .2, cz, pt, ph, d, pc, fm === 22 ? 13 : 0);
+    if (fm !== 22) g.bx(cx, h - .1, cz, w + .4, .3, d + .4, shade(col, 1.15));
+    // balconies on residential facades
+    if ((fm === 1 || fm === 20) && h < 40 && rng() < .45) {
+      const rail = hex('#2a2c30'), slab = hex('#cfcac0');
+      for (let y = 3.7 + 3.2; y < h - 2; y += 3.2) for (let u = x0 + .4 + 1.3; u < x1 - .4 - 1; u += 5.2) {
+        if (out.nz) { g.bx(u, y, z0 + .4 - .55, 2.2, .14, 1.1, slab); g.bx(u, y + .14, z0 + .4 - 1.08, 2.2, .9, .05, rail, 13); }
+        if (out.pz) { g.bx(u, y, z1 - .4 + .55, 2.2, .14, 1.1, slab); g.bx(u, y + .14, z1 - .4 + 1.08, 2.2, .9, .05, rail, 13); }
+      }
+    }
     // ledges every few floors on tall buildings
     if (h > 18) for (let y = 3.7 + 3.2 * 4; y < h - 2; y += 3.2 * 4) g.bx(cx, y - .15, cz, w + .2, .22, d + .2, shade(col, 1.08));
     // awnings
@@ -299,9 +325,15 @@ function generateCity(def) {
     }
   }
   // traffic lights at intersections (decorative)
-  for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) if ((i + j) % 2 === 0) {
+  CITY.signals = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
     g.at(i * S, j * S);
-    for (const [dx, dz] of [[H + .4, H + .4], [-H - .4, -H - .4]]) { g.bx(i * S + dx, .2, j * S + dz, .14, 4.2, .14, C.dark, 13); g.bx(i * S + dx, 3.6, j * S + dz, .35, 1, .35, C.dark, 0); g.bx(i * S + dx, 4.25, j * S + dz, .38, .2, .38, [.2, 1.8, .4], 16); }
+    for (const [dx, dz] of [[H + .4, H + .4], [-H - .4, -H - .4]]) {
+      const x = i * S + dx, z = j * S + dz;
+      if (x < 0 || x > EXT || z < 0 || z > EXT) continue;
+      g.bx(x, .2, z, .14, 4.4, .14, C.dark, 13); g.bx(x, 3.3, z, .32, 1.1, .32, hex('#1a1b1e'), 13);
+      CITY.signals.push([x, z, Math.sign(dx)]);
+    }
   }
   // ---- global (outskirts) ----
   g.global();
@@ -320,7 +352,7 @@ function generateCity(def) {
     const x = EXT / 2 + Math.cos(a) * r, z = EXT / 2 + Math.sin(a) * r;
     if (k % 3 === 0) { const w = 30 + rng() * 50; g.bx(x, 0, z, w, (25 + rng() * 110) * def.hMul, w * (.6 + rng() * .6), hex('#8d9bb0'), 1, .9); }
     else {
-      const mh = 60 + rng() * 170; const mcol = def.biome === 'desert' ? hex('#c9a77a') : snow ? hex('#dfe7ee') : hex('#6b7f6a');
+      const mh = 60 + rng() * 170; const mcol = def.biome === 'desert' ? hex('#c9a77a') : snow ? hex('#dfe7ee') : hex('#80937f');
       g.cone(x * 1.3 - EXT * .15, mh / 2 - 1, z * 1.3 - EXT * .15, 260 + rng() * 200, snow || mh > 180 ? 14 : 40, mh, mcol, 5, 9);
       if (mh > 190 && !snow) g.cone(x * 1.3 - EXT * .15, mh - 20, z * 1.3 - EXT * .15, 30, 4, 40, hex('#eef2f5'), 0, 7);
     }
@@ -409,45 +441,110 @@ function buildSigns(rests, def) {
 }
 
 // ---------------- vehicle meshes (forward +x) ----------------
+// Extrude a closed side-view profile (x forward, y up; CCW) across the car's width.
+// hw(i) gives the half-width at each profile vertex (tapering the roofline). Smooth normals for curved panels.
+function extrude(g, pts, hw, col, mat, smoothDeg = 50) {
+  const n = pts.length, en = [];
+  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; en.push([dy / l, -dx / l]); }
+  const cosT = Math.cos(smoothDeg * Math.PI / 180);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, a = pts[i], b = pts[j], e = en[i];
+    const na = (e[0] * en[(i - 1 + n) % n][0] + e[1] * en[(i - 1 + n) % n][1]) > cosT ? V.norm([e[0] + en[(i - 1 + n) % n][0], e[1] + en[(i - 1 + n) % n][1], 0]) : [e[0], e[1], 0];
+    const nb = (e[0] * en[j][0] + e[1] * en[j][1]) > cosT ? V.norm([e[0] + en[j][0], e[1] + en[j][1], 0]) : [e[0], e[1], 0];
+    const ha = hw(i), hb = hw(j);
+    const A = [a[0], a[1], ha], B = [b[0], b[1], hb], C2 = [b[0], b[1], -hb], D = [a[0], a[1], -ha];
+    const sh = a[1] < .45 && b[1] < .45 ? shade(col, .7) : col;
+    g.vert(A, na, sh, mat); g.vert(B, nb, sh, mat); g.vert(C2, nb, sh, mat); g.vert(A, na, sh, mat); g.vert(C2, nb, sh, mat); g.vert(D, na, sh, mat);
+  }
+  let cx = 0, cy = 0; for (const p of pts) { cx += p[0] / n; cy += p[1] / n; }
+  let chw = 0; for (let i = 0; i < n; i++) chw += hw(i) / n;
+  for (const sd of [1, -1]) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n; const P = [[cx, cy, chw * sd], [pts[i][0], pts[i][1], hw(i) * sd], [pts[j][0], pts[j][1], hw(j) * sd]];
+    const ord = sd > 0 ? [0, 1, 2] : [0, 2, 1];
+    for (const k of ord) { const p = P[k]; const lowc = p[1] < .45 ? shade(col, .78) : col; g.vert(p, [0, 0, sd], lowc, mat); }
+  }
+}
+const CAR_T = {
+  sedan: { body: [[-2.25, .28], [2.2, .28], [2.33, .45], [2.29, .68], [2.0, .82], [1.0, .92], [-1.5, .98], [-2.15, .93], [-2.33, .72], [-2.3, .42]], cab: [[1.02, .9], [.22, 1.38], [-.95, 1.42], [-1.62, .97]], hw: .9, chw: [.84, .7], wf: 1.38, wr: -1.42, r: .34, L: 4.6, W: 1.9 },
+  hatch: { body: [[-1.95, .3], [1.9, .3], [2.02, .46], [1.97, .7], [1.66, .86], [.8, .95], [-1.86, 1.0], [-1.99, .76], [-1.99, .42]], cab: [[.85, .93], [.08, 1.42], [-1.58, 1.46], [-1.88, .99]], hw: .86, chw: [.8, .68], wf: 1.22, wr: -1.3, r: .32, L: 4.0, W: 1.8 },
+  suv: { body: [[-2.3, .42], [2.25, .42], [2.36, .6], [2.33, .95], [2.0, 1.08], [1.1, 1.15], [-2.2, 1.18], [-2.36, 1.0], [-2.36, .55]], cab: [[1.12, 1.13], [.45, 1.72], [-2.0, 1.74], [-2.22, 1.17]], hw: .96, chw: [.9, .8], wf: 1.45, wr: -1.5, r: .4, L: 4.7, W: 2.0 },
+  pickup: { body: [[-2.6, .45], [2.4, .45], [2.5, .62], [2.46, .95], [2.1, 1.08], [1.2, 1.12], [-2.6, 1.12], [-2.66, .62]], cab: [[1.2, 1.1], [.6, 1.7], [-.62, 1.72], [-.78, 1.12]], hw: .97, chw: [.9, .82], wf: 1.65, wr: -1.75, r: .42, L: 5.3, W: 2.0, bed: 1 },
+  sports: { body: [[-2.2, .24], [2.2, .24], [2.36, .38], [2.27, .54], [1.6, .7], [.5, .8], [-1.8, .86], [-2.25, .76], [-2.31, .4]], cab: [[.62, .78], [-.18, 1.14], [-1.1, 1.15], [-1.88, .85]], hw: .95, chw: [.86, .66], wf: 1.4, wr: -1.4, r: .34, L: 4.6, W: 1.95 },
+};
+CAR_T.taxi = CAR_T.sedan;
 function carMesh(col, type = 'sedan') {
-  const g = new GB(), tyre = hex('#151515'), rim = hex('#9aa0a6');
-  const wheel = (x, z, r = .36, w = .26) => g.with(M4.chain(M4.T(x, r, z), M4.RX(Math.PI / 2)), () => { g.cyl(0, 0, 0, r, w, tyre, 17, 12); g.cyl(0, 0, 0, r * .6, w + .02, rim, 13, 8); });
-  if (type === 'taxi' || type === 'sedan' || type === 'suv') {
-    const suv = type === 'suv', hh = suv ? 1.15 : 1;
-    g.bx(0, .3, 0, 4.3, .72 * hh, 1.82, col, 11);
-    g.bx(-.25, .3 + .72 * hh, 0, 2.4, .58 * hh, 1.66, C.glass, 7);
-    g.bx(-.3, .3 + .72 * hh + .58 * hh, 0, 2.15, .08, 1.62, col, 11);
-    g.bx(1.35, .3 + .72 * hh - .02, 0, 1.4, .06, 1.76, col, 11);
-    g.bx(2.17, .32, 0, .12, .3, 1.84, hex('#2a2a2a'), 17); g.bx(-2.17, .32, 0, .12, .3, 1.84, hex('#2a2a2a'), 17);
-    for (const x of [1.35, -1.35]) for (const z of [.85, -.85]) wheel(x, z);
-    for (const z of [.62, -.62]) { g.bx(2.16, .7, z, .06, .16, .36, [1.6, 1.5, 1.2], 9); g.bx(-2.16, .72, z, .06, .14, .4, [1.4, .1, .08], 10); }
-    if (type === 'taxi') { g.bx(-.3, 1.68, 0, .7, .22, .3, [1.6, 1.4, .3], 16); }
+  const g = new GB(), tyre = hex('#121212'), rim = hex('#a7adb4'), blk = hex('#0e0f11'), chrome = hex('#c9ccd0');
+  const wheel = (x, z, r = .36, w = .26) => g.with(M4.chain(M4.T(x, r, z), M4.RX(Math.PI / 2)), () => {
+    g.cyl(0, 0, 0, r, w, tyre, 17, 14); g.cyl(0, z > 0 ? -w / 2 - .005 : w / 2 + .005, 0, r * .66, .02, rim, 13, 12);
+    for (let k = 0; k < 5; k++) g.with(M4.RY(k / 5 * 6.283), () => g.box(r * .33, z > 0 ? -w / 2 - .012 : w / 2 + .012, 0, r * .55, .02, .07, chrome, 13));
+  });
+  const T = CAR_T[type];
+  if (T) {
+    const hw = T.hw;
+    extrude(g, T.body, i => T.body[i][1] > .85 ? hw * .95 : T.body[i][1] < .35 ? hw * .97 : hw, col, 11);
+    extrude(g, T.cab, i => T.cab[i][1] > T.cab[0][1] + .2 ? T.chw[1] : T.chw[0], C.glass, 7);
+    // roof cap in body colour
+    const c = T.cab; const rf = [[c[1][0] - .05, c[1][1] - .02], [c[2][0] + .02, c[2][1] - .02], [c[2][0] + .02, c[2][1] + .035], [c[1][0] - .05, c[1][1] + .03]];
+    extrude(g, rf, () => T.chw[1] + .015, col, 11, 10);
+    // pillars
+    const bx = (c[1][0] + c[2][0]) / 2 + .05;
+    for (const sd of [1, -1]) {
+      g.bx(bx, c[0][1], sd * (T.chw[0] - .02), .1, c[1][1] - c[0][1], .04, col, 11);
+      // wheel arches (dark shadow discs) + door seams + handles + mirrors
+      for (const wx of [T.wf, T.wr]) g.with(M4.chain(M4.T(wx, T.r, sd * (hw + .004)), M4.RX(Math.PI / 2)), () => g.cyl(0, 0, 0, T.r * 1.2, .01, blk, 17, 14));
+      g.bx(bx, .4, sd * (hw + .003), .02, .5, .01, shade(col, .45), 0);
+      if (type !== 'sports' && type !== 'hatch') g.bx(bx - 1.2, .45, sd * (hw * .99 + .003), .02, .45, .01, shade(col, .45), 0);
+      g.bx(bx + .45, .78, sd * (hw + .01), .16, .04, .02, chrome, 13); g.bx(bx - .7, .78, sd * (hw * .99 + .01), .16, .04, .02, chrome, 13);
+      g.bx(c[0][0] - .1, c[0][1] - .02, sd * (T.chw[0] + .14), .16, .1, .2, col, 11); g.bx(c[0][0] - .1, c[0][1] + .02, sd * (T.chw[0] + .22), .02, .08, .12, C.glass, 7);
+    }
+    const f = T.body[2][0], rb = T.body[T.body.length - 1][0], yb = T.body[0][1];
+    // front: headlights, grille, bumper, plate
+    for (const sd of [1, -1]) { g.bx(f - .06, T.body[3][1] - .14, sd * (hw - .26), .1, .1, .36, [1.6, 1.55, 1.4], 9); g.bx(f - .05, yb + .16, sd * (hw - .2), .08, .06, .2, [1.3, .9, .3], 9); }
+    g.bx(f - .02, yb + .2, 0, .06, .2, hw * .9, blk, 17); g.bx(f, yb - .02, 0, .1, .16, hw * 1.95, hex('#1e1f22'), 17);
+    g.bx(f + .04, yb + .03, 0, .02, .11, .5, hex('#f2f2f2'), 0);
+    // rear: tail lights, bumper, plate
+    for (const sd of [1, -1]) g.bx(rb - .02, T.body[T.body.length - 2][1] - .1, sd * (hw - .24), .08, .12, .42, [1.4, .08, .06], 10);
+    g.bx(rb - .04, yb - .02, 0, .1, .18, hw * 1.95, hex('#1e1f22'), 17); g.bx(rb - .07, yb + .22, 0, .02, .11, .5, hex(type === 'taxi' ? '#f7d23a' : '#f2f2f2'), 0);
+    for (const x of [T.wf, T.wr]) for (const z of [hw - .08, -(hw - .08)]) wheel(x, z, T.r, .24);
+    if (T.bed) { g.bx(-1.7, 1.12, hw - .06, 1.8, .38, .1, col, 11); g.bx(-1.7, 1.12, -(hw - .06), 1.8, .38, .1, col, 11); g.bx(-2.6, 1.12, 0, .1, .38, hw * 2, col, 11); g.bx(-1.7, 1.0, 0, 1.8, .12, hw * 1.8, blk, 17); }
+    if (type === 'taxi') { g.bx((c[1][0] + c[2][0]) / 2, c[1][1] + .05, 0, .7, .2, .28, [1.6, 1.4, .3], 16); g.bx(.2, .62, hw + .01, 1.6, .12, .01, hex('#111'), 0); g.bx(.2, .62, -hw - .01, 1.6, .12, .01, hex('#111'), 0); }
+    if (type === 'sports') { g.bx(rb + .15, .98, 0, .3, .04, hw * 1.8, blk, 17); for (const sd of [1, -1]) g.bx(rb + .2, .85, sd * .6, .06, .14, .05, blk, 17); }
   } else if (type === 'auto') {
-    const y = hex('#f4c20d'), gr = hex('#1d7a3a'); g.bx(0, .35, 0, 2.6, .75, 1.35, gr, 11); g.bx(-.1, 1.1, 0, 2.3, .9, 1.3, C.glass, 7);
-    g.bx(-.15, 1.98, 0, 2.6, .18, 1.45, y, 11); g.bx(.95, .95, 0, .6, 1.0, 1.3, y, 11); g.bx(-.6, 1.1, 0, 1.2, .9, 1.36, y, 11);
-    wheel(1.0, 0, .3, .18); for (const z of [.6, -.6]) wheel(-.8, z, .3, .18); g.bx(1.3, .8, 0, .05, .2, .2, [1.6, 1.5, 1.2], 9); g.bx(-1.31, .6, .5, .04, .12, .15, [1.4, .1, .08], 10);
+    const y = hex('#f4c20d'), gr = hex('#1d7a3a');
+    extrude(g, [[-1.3, .3], [.9, .3], [1.25, .55], [1.25, 1.0], [-1.3, 1.0]], () => .67, gr, 11);
+    extrude(g, [[-1.3, 1.0], [1.2, 1.0], [1.1, 1.85], [.6, 2.05], [-1.3, 2.05]], i => i >= 2 ? .66 : .68, y, 11);
+    g.bx(-.1, 1.15, .69, 1.6, .7, .02, C.glass, 7); g.bx(-.1, 1.15, -.69, 1.6, .7, .02, C.glass, 7); g.bx(1.2, 1.25, 0, .02, .6, 1.1, C.glass, 7);
+    wheel(1.0, 0, .3, .18); for (const z of [.6, -.6]) wheel(-.8, z, .3, .18); g.bx(1.3, .8, 0, .05, .2, .2, [1.6, 1.5, 1.2], 9); g.bx(-1.31, .6, .5, .04, .12, .15, [1.4, .1, .08], 10); g.bx(-1.31, .6, -.5, .04, .12, .15, [1.4, .1, .08], 10);
   } else if (type === 'bus') {
-    const cr = hex('#efe3c8'); g.bx(0, .35, 0, 10, 1.2, 2.5, col, 11); g.bx(0, 1.55, 0, 10, 1.1, 2.5, C.glass, 7);
-    g.bx(0, 2.65, 0, 10, .5, 2.5, cr, 11); g.bx(0, 3.15, 0, 9.6, .12, 2.3, hex('#dcdcdc'), 13);
+    const cr = hex('#efe3c8');
+    extrude(g, [[-5.05, .35], [5, .35], [5.12, .6], [5.12, 2.7], [4.95, 3.1], [-4.95, 3.1], [-5.07, 2.8], [-5.07, .6]], i => i === 4 || i === 5 ? 1.2 : 1.27, col, 11);
+    g.bx(.2, 1.5, 1.275, 9.2, 1.05, .02, C.glass, 7); g.bx(.2, 1.5, -1.275, 9.2, 1.05, .02, C.glass, 7); g.bx(5.13, 1.3, 0, .02, 1.3, 2.2, C.glass, 7);
+    g.bx(.2, 2.65, 1.28, 10, .35, .01, cr, 0); g.bx(.2, 2.65, -1.28, 10, .35, .01, cr, 0);
+    for (let k = -4; k <= 4; k++) { g.bx(k * 1.05, 1.5, 1.285, .06, 1.05, .01, blk, 0); g.bx(k * 1.05, 1.5, -1.285, .06, 1.05, .01, blk, 0); }
     for (const x of [3.4, -3.2]) for (const z of [1.1, -1.1]) wheel(x, z, .5, .3);
-    for (const z of [.85, -.85]) { g.bx(5, .8, z, .06, .2, .4, [1.6, 1.5, 1.2], 9); g.bx(-5, .8, z, .06, .25, .3, [1.4, .1, .08], 10); }
-    g.bx(5.01, 2.5, 0, .05, .3, 1.6, [1.6, 1, .2], 16);
+    for (const z of [.85, -.85]) { g.bx(5.1, .8, z, .06, .2, .4, [1.6, 1.5, 1.2], 9); g.bx(-5.07, .8, z, .06, .25, .3, [1.4, .1, .08], 10); }
+    g.bx(5.13, 2.85, 0, .05, .3, 1.6, [1.6, 1, .2], 16);
   } else if (type === 'van') {
-    g.bx(0, .35, 0, 5, 2.1, 2.1, col, 11); g.bx(1.9, 1.4, 0, 1.25, .9, 2.0, C.glass, 7); g.bx(-.6, .9, 1.06, 3.2, 1.0, .02, hex('#ffffff'), 0);
+    extrude(g, [[-2.5, .35], [2.45, .35], [2.55, .6], [2.5, 1.05], [1.6, 1.6], [1.3, 2.4], [-2.5, 2.45], [-2.56, .6]], i => i >= 5 ? 1.0 : 1.05, col, 11);
+    extrude(g, [[2.3, 1.12], [1.62, 1.6], [1.38, 2.25], [1.2, 2.2], [1.2, 1.12]], () => 1.06, C.glass, 7);
+    g.bx(-.6, .9, 1.06, 3.2, 1.0, .02, hex('#ffffff'), 0); g.bx(-.6, .9, -1.06, 3.2, 1.0, .02, hex('#ffffff'), 0);
     for (const x of [1.6, -1.7]) for (const z of [.95, -.95]) wheel(x, z, .4, .28);
-    for (const z of [.7, -.7]) { g.bx(2.51, .8, z, .05, .2, .35, [1.6, 1.5, 1.2], 9); g.bx(-2.51, .9, z, .05, .3, .2, [1.4, .1, .08], 10); }
+    for (const z of [.72, -.72]) { g.bx(2.52, .85, z, .05, .16, .35, [1.6, 1.5, 1.2], 9); g.bx(-2.53, .9, z, .05, .3, .18, [1.4, .1, .08], 10); }
+    g.bx(2.56, .45, 0, .1, .18, 2.0, hex('#1e1f22'), 17);
   } else if (type === 'truck') {
-    g.bx(3.2, .5, 0, 2.4, 2.4, 2.4, col, 11); g.bx(4.1, 1.8, 0, .6, 1, 2.3, C.glass, 7);
-    g.bx(-1.2, .9, 0, 6.6, 3.0, 2.5, hex('#e8e8e8'), 11); g.bx(-1.2, 1.9, 1.26, 6, 1, .02, col, 0); g.bx(.5, .4, 0, 9.6, .3, 1.2, hex('#222'), 13);
+    extrude(g, [[2.0, .5], [4.35, .5], [4.45, .8], [4.4, 2.0], [4.1, 2.95], [2.0, 2.95]], () => 1.22, col, 11);
+    g.bx(4.42, 1.6, 0, .02, .9, 2.1, C.glass, 7); g.bx(3.4, 1.8, 1.23, 1.4, .8, .02, C.glass, 7); g.bx(3.4, 1.8, -1.23, 1.4, .8, .02, C.glass, 7);
+    g.bx(4.46, .9, 0, .05, .5, 1.6, hex('#2a2a2a'), 13);
+    g.bx(-1.4, .9, 0, 6.6, 3.0, 2.5, hex('#e8e8e8'), 0); g.bx(-1.4, 1.9, 1.26, 6, 1, .02, col, 0); g.bx(-1.4, 1.9, -1.26, 6, 1, .02, col, 0); g.bx(.5, .4, 0, 9.6, .3, 1.2, hex('#222'), 13);
     for (const x of [3.4, -0.6, -2, -3.6]) for (const z of [1.05, -1.05]) wheel(x, z, .5, .4);
-    for (const z of [.85, -.85]) { g.bx(4.41, .9, z, .05, .25, .4, [1.6, 1.5, 1.2], 9); g.bx(-4.51, .8, z, .05, .25, .3, [1.4, .1, .08], 10); }
+    for (const z of [.85, -.85]) { g.bx(4.46, .9, z, .05, .25, .4, [1.6, 1.5, 1.2], 9); g.bx(-4.72, .8, z, .05, .25, .3, [1.4, .1, .08], 10); }
     g.cyl(2.2, 3.4, .9, .12, 1.6, hex('#bbb'), 13, 6);
   }
   return g.build();
 }
-const TRAFFIC_TYPES = [['sedan', 5], ['suv', 2], ['taxi', 2], ['auto', 2], ['bus', 1], ['van', 1], ['truck', 1]];
-const LEN = { sedan: 4.4, suv: 4.4, taxi: 4.4, auto: 2.7, bus: 10.2, van: 5.1, truck: 9.4 };
-const WID = { sedan: 1.9, suv: 1.9, taxi: 1.9, auto: 1.4, bus: 2.6, van: 2.2, truck: 2.6 };
+const TRAFFIC_TYPES = [['sedan', 5], ['hatch', 4], ['suv', 3], ['taxi', 2], ['pickup', 1], ['sports', 1], ['auto', 2], ['bus', 1], ['van', 1], ['truck', 1]];
+const LEN = { sedan: 4.7, hatch: 4.05, suv: 4.75, taxi: 4.7, pickup: 5.4, sports: 4.7, auto: 2.7, bus: 10.2, van: 5.1, truck: 9.4 };
+const WID = { sedan: 1.9, hatch: 1.8, suv: 2.0, taxi: 1.9, pickup: 2.0, sports: 1.95, auto: 1.4, bus: 2.6, van: 2.2, truck: 2.6 };
 let TRAFFIC_MESHES = null;
 function buildTrafficMeshes() {
   TRAFFIC_MESHES = {};
@@ -545,5 +642,6 @@ function simpleMeshes() {
     IG.cone(x, s * .2, z, s, s * .25, s * .4, hex('#5d8a45'), 5, 9); IG.cone(x, s * .55, z, s * .3, 4, s * .4, hex('#6f7f5a'), 5, 7);
     IG.cone(x, -1, z, s * 1.08, s * 1.02, 2.4, hex('#d9c79a'), 18, 9);
   }
-  return { PHONE: PHG.build(), MARK: MKG.build(), RING: RG.build(), HOOP: HG.build(), ARROW: AR.build(), ISLANDS: IG.build() };
+  const LG = new GB(); LG.box(0, 0, 0, .12, .2, .12, [1, 1, 1], 6);
+  return { LAMP: LG.build(), PHONE: PHG.build(), MARK: MKG.build(), RING: RG.build(), HOOP: HG.build(), ARROW: AR.build(), ISLANDS: IG.build() };
 }

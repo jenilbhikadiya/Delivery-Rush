@@ -58,6 +58,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #speedo{position:absolute;left:calc(22px + var(--sl));bottom:calc(100px + var(--sb));width:110px;text-align:center;text-shadow:0 2px 6px #000}
 #speedo b{font:900 30px Inter,sans-serif;display:block;line-height:1}#speedo span{font:600 11px Inter,sans-serif;opacity:.85}
 #speedo .xp{width:80px;margin:5px auto 0}#speedo .xp i{background:#7fdbff}
+#hp{font:800 11px Inter;margin-top:3px;color:#ffb347}
 #alt{display:none;font:800 13px Inter;margin-top:4px}
 .flying #alt{display:block}.flying #mini,.flying #btnCam,.flying #bH{display:none}
 #ctrlL,#ctrlR{position:absolute;bottom:calc(18px + var(--sb));display:flex;gap:10px;align-items:flex-end}
@@ -131,7 +132,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
     <div class="btns"><button id="skip">SKIP</button><button id="accept">ACCEPT</button></div><div class="tbar"><i id="ofBar"></i></div></div>
   <div id="toast"></div>
   <div id="prog"><div id="progtxt">Picking up order…</div><div class="bar"><i id="progbar"></i></div></div>
-  <div id="speedo"><b id="kmh">0</b><span>km/h</span><div class="xp"><i id="boostbar"></i></div><div id="alt"></div></div>
+  <div id="speedo"><b id="kmh">0</b><span>km/h</span><div class="xp"><i id="boostbar"></i></div><div id="alt"></div><div id="hp"></div></div>
   <div id="ctrlL"><button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button></div>
   <div id="ctrlR"><button class="cb" id="bB">BRAKE</button><button class="cb" id="bG">GAS</button></div>
   <button class="cb" id="bN">⚡</button><button class="cb" id="bH">📯</button>

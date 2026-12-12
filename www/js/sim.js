@@ -22,6 +22,7 @@ function computeLighting() {
   let k0 = KEYS_SKY[0], k1 = KEYS_SKY[KEYS_SKY.length - 1], t = 0;
   for (let i = 0; i < KEYS_SKY.length - 1; i++) if (e >= KEYS_SKY[i].e && e <= KEYS_SKY[i + 1].e) { k0 = KEYS_SKY[i]; k1 = KEYS_SKY[i + 1]; t = (e - k0.e) / (k1.e - k0.e); break; }
   if (e < KEYS_SKY[0].e) { k1 = k0; t = 0; }
+  if (e > KEYS_SKY[KEYS_SKY.length - 1].e) { k0 = k1; t = 0; }
   t = sstep(t);
   const L = LIGHT;
   for (const [n, k] of [['zenith', 'z'], ['horizon', 'h'], ['skyAmb', 'a'], ['gndAmb', 'g'], ['sunGlow', 'gl'], ['sunCol', 's'], ['fogCol', 'f']]) L[n] = mixc(k0[k], k1[k], t);
@@ -76,20 +77,77 @@ function spawnTraffic(density) {
     cars.push({ ax, line: j * S, dir, s, v0: (type === 'bus' || type === 'truck' ? 6 : 7) + rng() * 5, v: 5, type, m: ms[(rng() * ms.length) | 0], L: LEN[type], Wd: WID[type], brake: 0, honk: 0 });
   }
 }
-function carPos(c) { return c.ax === 'x' ? [c.s, c.line - 3 * c.dir, c.dir > 0 ? 0 : Math.PI] : [c.line + 3 * c.dir, c.s, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2]; }
+const MASS = { sedan: 1400, hatch: 1150, suv: 2000, taxi: 1400, pickup: 2100, sports: 1350, auto: 420, bus: 11000, van: 2400, truck: 12000 };
+function carPos(c) { if (c.wreck) return [c.wx, c.wz, c.wh]; return c.ax === 'x' ? [c.s, c.line - 3 * c.dir, c.dir > 0 ? 0 : Math.PI] : [c.line + 3 * c.dir, c.s, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2]; }
+// traffic signals: X roads green 0-7s, all-red 7-8, Z roads green 8-15, all-red 15-16
+function sigState(ax) { const t = G.t % 16; if (ax === 'x') return t < 6 ? 'g' : t < 7 ? 'y' : 'r'; return t >= 8 && t < 14 ? 'g' : t >= 8 && t < 15 ? 'y' : 'r'; }
+// turn a lane car into a free rigid body (it got hit)
+function knock(c, vx, vz, w) {
+  if (!c.wreck) { const [x, z, h] = carPos(c); const fx = Math.cos(h), fz = Math.sin(h); c.wx = x; c.wz = z; c.wh = h; c.wvx = fx * c.v; c.wvz = fz * c.v; c.ww = 0; c.wt = 0; c.wreck = 1; c.dmg = 0; }
+  c.wvx += vx; c.wvz += vz; c.ww += w; c.dmg = Math.min(1, (c.dmg || 0) + Math.hypot(vx, vz) / 12); c.wt = 0;
+}
+function obbHit(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {
+  // separating axis test for two rectangles; returns push vector for A or null
+  const axes = [[Math.cos(ah), Math.sin(ah)], [-Math.sin(ah), Math.cos(ah)], [Math.cos(bh), Math.sin(bh)], [-Math.sin(bh), Math.cos(bh)]];
+  const dx = bx - ax, dz = bz - az; let best = 1e9, bn = null;
+  const ra = (n, h, l, w) => Math.abs(Math.cos(h) * n[0] + Math.sin(h) * n[1]) * l + Math.abs(-Math.sin(h) * n[0] + Math.cos(h) * n[1]) * w;
+  for (const n of axes) {
+    const d = dx * n[0] + dz * n[1]; const o = ra(n, ah, al, aw) + ra(n, bh, bl, bw) - Math.abs(d);
+    if (o <= 0) return null; if (o < best) { best = o; bn = d > 0 ? [-n[0], -n[1]] : [n[0], n[1]]; }
+  }
+  return [bn[0] * best, bn[1] * best, bn];
+}
 function updCars(dt) {
+  const wrecks = cars.filter(c => c.wreck);
   for (const c of cars) {
+    if (c.wreck) { updWreck(c, dt); continue; }
     let tv = c.v0; const [cx, cz, ch] = carPos(c); const fx = Math.cos(ch), fz = Math.sin(ch);
     const ax = pl.x - cx, az = pl.z - cz, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx);
     const reach = c.L / 2 + 6;
     if (G.mode === 'city' && ah > 0 && ah < reach + 5 && lt < 2.6) { tv = ah < reach ? 0 : 2; if (ah < reach && Math.abs(pl.v) < 1 && (c.honk -= dt) < 0) { c.honk = 4 + rnd() * 5; Audio2.horn(cx, cz); } }
     tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz));
-    for (const o of cars) { if (o === c || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
+    for (const w of wrecks) { const bx = w.wx - cx, bz = w.wz - cz; const bh = bx * fx + bz * fz, bl = Math.abs(-bx * fz + bz * fx); if (bh > 0 && bh < c.L / 2 + w.L / 2 + 7 && bl < 2.8) { tv = 0; if ((c.honk -= dt) < 0 && bh < c.L + 6) { c.honk = 5 + rnd() * 6; Audio2.horn(cx, cz); } } }
+    for (const o of cars) { if (o === c || o.wreck || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
+    // traffic lights: stop before the next intersection on red/amber
+    const ni = c.dir > 0 ? Math.ceil((c.s + c.L / 2 + .1) / S) * S : Math.floor((c.s - c.L / 2 - .1) / S) * S;
+    if (ni >= 0 && ni <= EXT) {
+      const dist = (ni - c.s) * c.dir - c.L / 2; const st = sigState(c.ax);
+      if (st !== 'g' && dist > H + .5 && dist < H + 22) tv = Math.min(tv, Math.max(0, (dist - H - 1.2) * .7));
+    }
     const pv = c.v;
     c.v += clamp(tv - c.v, -12 * dt, 3 * dt); c.s += c.v * c.dir * dt;
     c.brake = lerp(c.brake, c.v < pv - .01 || c.v < .3 ? 1 : 0, Math.min(1, dt * 8));
     if (c.s > EXT + 200) c.s = -200; if (c.s < -200) c.s = EXT + 200;
   }
+}
+function updWreck(c, dt) {
+  c.wt += dt;
+  const sp = Math.hypot(c.wvx, c.wvz);
+  if (sp > 0) { const dec = Math.min(sp, 7.5 * dt); c.wvx -= c.wvx / sp * dec; c.wvz -= c.wvz / sp * dec; }
+  c.ww *= Math.max(0, 1 - dt * 2.2);
+  const nx = c.wx + c.wvx * dt, nz = c.wz + c.wvz * dt;
+  if (walkable(nx, nz) || !walkable(c.wx, c.wz)) { c.wx = nx; c.wz = nz; } else { c.wvx *= -.3; c.wvz *= -.3; c.ww += (rnd() - .5) * 2; if (sp > 4) crashFx(c.wx, c.wz, sp / 15); }
+  c.wh += c.ww * dt;
+  c.brake = (G.t * 1.6) % 1 < .5 ? 1 : 0; // hazard lights
+  if (c.dmg > .35 && rnd() < dt * 10 * c.dmg) emit(c.wx + Math.cos(c.wh) * c.L * .35, 1.1, c.wz + Math.sin(c.wh) * c.L * .35, [(rnd() - .5) * .4, 1 + rnd(), (rnd() - .5) * .4], .4, [.25, .25, .27, .45], 2.5, 0, .9);
+  // a sliding wreck can hit other cars (chain reactions)
+  if (sp > 2.5) for (const o of cars) {
+    if (o === c) continue; const [ox, oz, oh] = carPos(o); if (Math.abs(ox - c.wx) > 12 || Math.abs(oz - c.wz) > 12) continue;
+    const hit = obbHit(c.wx, c.wz, c.wh, c.L / 2, c.Wd / 2, ox, oz, oh, o.L / 2, o.Wd / 2); if (!hit) continue;
+    const n = hit[2]; const rel = c.wvx * -n[0] + c.wvz * -n[1]; if (rel <= 0) continue;
+    const m1 = MASS[c.type] || 1400, m2 = MASS[o.type] || 1400, J = 1.3 * rel / (1 / m1 + 1 / m2);
+    c.wvx += n[0] * J / m1; c.wvz += n[1] * J / m1; c.wx += hit[0] * .5; c.wz += hit[1] * .5;
+    knock(o, -n[0] * J / m2, -n[1] * J / m2, (rnd() - .5) * rel * .4); crashFx((c.wx + ox) / 2, (c.wz + oz) / 2, rel / 14);
+  }
+  // tow truck clears the wreck once it has stopped and nobody is looking
+  const far = Math.hypot(c.wx - pl.x, c.wz - pl.z) > 45;
+  if ((c.wt > 14 && far) || c.wt > 40) { c.wreck = 0; c.v = 0; c.s = (c.s + EXT * .5) % (EXT + 200); c.dmg = 0; }
+}
+function crashFx(x, z, k) {
+  k = clamp(k, .1, 1); const d = Math.hypot(x - pl.x, z - pl.z);
+  if (d < 70) Audio2.crash(k * Math.max(.15, 1 - d / 70));
+  for (let i = 0; i < 10 * k + 3; i++) emit(x, .7, z, [(rnd() - .5) * 7, rnd() * 4, (rnd() - .5) * 7], .07, [3, 2, .8, 1], .4 + rnd() * .3, 1, 0, 9);
+  for (let i = 0; i < 12 * k; i++) emit(x, .9, z, [(rnd() - .5) * 5, 1 + rnd() * 3, (rnd() - .5) * 5], .05, [.6, .8, 1, .9], 1.2, 0, 0, 9, 1); // glass
 }
 
 // ---------------- pedestrians ----------------
@@ -119,10 +177,11 @@ function updPeds(dt) {
 }
 
 // ---------------- player ----------------
-const pl = { x: 16, z: 37.5, y: 0, h: 0, v: 0, steer: 0, lean: 0, odo: 0, thr: 0, brk: 0, boost: 1, boosting: 0, pitch: 0, roll: 0, vy: 0, hurt: 0, shake: 0, crashCd: 0 };
+const pl = { x: 16, z: 37.5, y: 0, h: 0, v: 0, steer: 0, lean: 0, odo: 0, thr: 0, brk: 0, boost: 1, boosting: 0, pitch: 0, roll: 0, vy: 0, hurt: 0, shake: 0, crashCd: 0, fallen: 0 };
 function vehStats() {
   const v = VEH(G.veh), u = G.upg[G.veh] || {};
-  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
+  const dm = Math.max(0, ((G.dmg && G.dmg[G.veh]) || 0) - 50) / 200;
+  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)) * (1 - dm), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
 }
 function walkable(x, z) {
   const dx = Math.abs(x - Math.round(x / S) * S), dz = Math.abs(z - Math.round(z / S) * S);
@@ -153,6 +212,7 @@ function autopilot() {
   return { thr, brk, st, boost: 0 };
 }
 function updPlayer(dt) {
+  if (pl.fallen > 0) { updFallen(dt); return; }
   const vs = vehStats();
   const inp = G.auto ? autopilot() : readInput();
   if (G.state === 'picking' || G.state === 'dropping') { inp.thr = 0; inp.brk = 1; }
@@ -178,20 +238,28 @@ function updPlayer(dt) {
   pl.odo += spd * dt;
   const leanT = vs.kind === 'two' ? -pl.steer * Math.min(spd / 9, 1) * .38 : -pl.steer * Math.min(spd / 12, 1) * .04;
   pl.lean += (leanT - pl.lean) * Math.min(1, dt * 5);
-  // traffic collisions
+  // traffic collisions: impulse-based, both bodies react
   pl.crashCd -= dt;
-  const myL = vs.kind === 'four' ? (G.veh === 'truck' ? 4.7 : 2.6) : 1, myW = vs.kind === 'four' ? 1.1 : .4;
+  const myL = vs.kind === 'four' ? (G.veh === 'truck' ? 4.7 : 2.55) : 1.0, myW = vs.kind === 'four' ? (G.veh === 'truck' ? 1.3 : 1.1) : .38;
+  const myM = { cycle: 95, scooter: 190, moto: 260, van: 2400, truck: 12000 }[G.veh] || 300;
   for (const c of cars) {
-    const [cx, cz, ch] = carPos(c); const fx = Math.cos(ch), fz = Math.sin(ch);
-    const ax = pl.x - cx, az = pl.z - cz; const lx = ax * fx + az * fz, lz = -ax * fz + az * fx;
-    if (Math.abs(lx) < c.L / 2 + myL * .7 && Math.abs(lz) < c.Wd / 2 + myW) {
-      const rel = Math.abs(pl.v - c.v * Math.cos(ch - pl.h));
-      // push out along the smaller penetration axis
-      const px = c.L / 2 + myL * .7 - Math.abs(lx), pz = c.Wd / 2 + myW - Math.abs(lz);
-      if (px < pz) { const s = Math.sign(lx) * px; pl.x += fx * s; pl.z += fz * s; } else { const s = Math.sign(lz) * pz; pl.x += -fz * s; pl.z += fx * s; }
-      if (rel > 3 && pl.crashCd < 0) { crash(Math.min(1, rel / 14), 'car', cx, cz); pl.v *= -.25; }
-      else pl.v *= .7;
-    }
+    const [cx, cz, ch] = carPos(c); if (Math.abs(cx - pl.x) > 14 || Math.abs(cz - pl.z) > 14) continue;
+    const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2); if (!hit) continue;
+    pl.x += hit[0]; pl.z += hit[1];
+    const n = hit[2]; // points from car toward player
+    const pvx = Math.cos(pl.h) * pl.v, pvz = Math.sin(pl.h) * pl.v;
+    const cvx = c.wreck ? c.wvx : Math.cos(ch) * c.v, cvz = c.wreck ? c.wvz : Math.sin(ch) * c.v;
+    const closing = (pvx - cvx) * -n[0] + (pvz - cvz) * -n[1];
+    if (closing < 1.2) { pl.v *= .85; continue; }
+    const mc = MASS[c.type] || 1400, J = 1.25 * closing / (1 / myM + 1 / mc);
+    // car: linear + angular impulse from an off-centre hit
+    const rx = pl.x - cx, rz = pl.z - cz; const torque = (rx * -n[1] - rz * -n[0]) * J / (mc * (c.L * c.L + c.Wd * c.Wd) / 12);
+    if (J / mc > .6 || c.wreck) knock(c, -n[0] * J / mc, -n[1] * J / mc, torque * 1.4); else c.v = Math.max(0, c.v - J / mc);
+    // player
+    const nvx = pvx + n[0] * J / myM, nvz = pvz + n[1] * J / myM;
+    pl.v = clamp(nvx * Math.cos(pl.h) + nvz * Math.sin(pl.h), -6, pl.v);
+    const k = Math.min(1, closing / (vs.kind === 'four' ? 18 : 12));
+    if (pl.crashCd < 0) { crash(k, 'car', cx, cz); crashFx((pl.x + cx) / 2, (pl.z + cz) / 2, k); if (vs.kind === 'two' && k > .5) fallOff(Math.atan2(nvz, nvx), Math.hypot(nvx, nvz)); }
   }
   pl.hurt = Math.max(0, pl.hurt - dt * 1.5); pl.shake = Math.max(0, pl.shake - dt * 3);
   // particles
@@ -199,7 +267,22 @@ function updPlayer(dt) {
     if (W.wet > .3 && rnd() < spd * dt * 2) emitSpray();
     if (pl.boosting > .3 && rnd() < dt * 40) emit(pl.x - Math.cos(pl.h) * 1.2, .6, pl.z - Math.sin(pl.h) * 1.2, [(rnd() - .5) * 1.5, 1 + rnd(), (rnd() - .5) * 1.5], .25, [1.5, .8, 2.4, 1], .4, 1);
   }
+  if ((G.dmg[G.veh] || 0) > 60 && rnd() < dt * 12) emit(pl.x + Math.cos(pl.h) * (vs.kind === 'four' ? 2 : .4), 1, pl.z + Math.sin(pl.h) * (vs.kind === 'four' ? 2 : .4), [(rnd() - .5) * .5, 1.2, (rnd() - .5) * .5], .3, [.2, .2, .22, .4], 1.8, 0, .7);
   if (G.veh !== 'cycle' && spd < 3 && inp.thr && rnd() < dt * 8) emit(pl.x - Math.cos(pl.h) * .9, .4, pl.z - Math.sin(pl.h) * .9, [-Math.cos(pl.h), .6, -Math.sin(pl.h)], .3, [.5, .5, .52, .35], 1.2, 0, .6);
+}
+function fallOff(dir, sp) {
+  if (pl.fallen > 0) return;
+  pl.fallen = 2.8; pl.fallDir = dir; pl.fallV = Math.max(sp, 3); pl.fallSide = rnd() < .5 ? -1 : 1; pl.v = 0;
+  toast('WIPEOUT!<small>Order damaged · bike needs repair</small>');
+  if (G.order) G.order.fresh = Math.max(0, G.order.fresh - 25);
+}
+function updFallen(dt) {
+  pl.fallen -= dt; const k = Math.max(0, pl.fallV);
+  const nx = pl.x + Math.cos(pl.fallDir) * k * dt, nz = pl.z + Math.sin(pl.fallDir) * k * dt; if (walkable(nx, nz)) { pl.x = nx; pl.z = nz; }
+  pl.fallV = Math.max(0, pl.fallV - 9 * dt); pl.lean = lerp(pl.lean, 1.35 * pl.fallSide, Math.min(1, dt * 8)); pl.h += pl.fallV * .05 * dt * pl.fallSide;
+  if (pl.fallV > 1 && rnd() < dt * 40) emit(pl.x, .1, pl.z, [(rnd() - .5) * 3, rnd() * 2, (rnd() - .5) * 3], .05, [3, 2, .7, 1], .3, 1, 0, 9);
+  G.camTP = Math.min(1, G.camTP + dt * 3);
+  if (pl.fallen <= 0) { pl.fallen = 0; pl.lean = 0; pl.v = 0; G.camTP = G.camTPgoal; toast('BACK ON THE BIKE'); }
 }
 function crash(k, what, cx, cz) {
   pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
@@ -207,6 +290,7 @@ function crash(k, what, cx, cz) {
   if (G.order) G.order.fresh = Math.max(0, G.order.fresh - k * (G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
+  G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
   if (navigator.vibrate) try { navigator.vibrate(40 + k * 120); } catch (e) { }
 }
 
