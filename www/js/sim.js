@@ -22,6 +22,7 @@ function computeLighting() {
   let k0 = KEYS_SKY[0], k1 = KEYS_SKY[KEYS_SKY.length - 1], t = 0;
   for (let i = 0; i < KEYS_SKY.length - 1; i++) if (e >= KEYS_SKY[i].e && e <= KEYS_SKY[i + 1].e) { k0 = KEYS_SKY[i]; k1 = KEYS_SKY[i + 1]; t = (e - k0.e) / (k1.e - k0.e); break; }
   if (e < KEYS_SKY[0].e) { k1 = k0; t = 0; }
+  if (e > KEYS_SKY[KEYS_SKY.length - 1].e) { k0 = k1; t = 0; }
   t = sstep(t);
   const L = LIGHT;
   for (const [n, k] of [['zenith', 'z'], ['horizon', 'h'], ['skyAmb', 'a'], ['gndAmb', 'g'], ['sunGlow', 'gl'], ['sunCol', 's'], ['fogCol', 'f']]) L[n] = mixc(k0[k], k1[k], t);

@@ -68,7 +68,8 @@ function makeOffer() {
   const vs = vehStats(); const def = CITY.def; const r = rnd();
   const canAir = G.owned.includes('plane') && unlockedCities().length > 1 && G.mode === 'city';
   let type = 'food';
-  if (canAir && r < .18) type = 'air';
+  if (DEMO) { /* the cinematic demo always shows a food order */ }
+  else if (canAir && r < .18) type = 'air';
   else if (vs.maxKg >= 800 && r < .55) type = 'freight';
   else if (vs.maxKg >= 60 && r < .6) type = 'bulk';
   else if (vs.maxKg >= 15 && r < .35) type = 'parcel';

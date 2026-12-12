@@ -295,7 +295,8 @@ void main(){
   if(uNight>.03&&uLamps>.5) col+=streetLamps(vW,N,V,diffA,rough,F0)*smoothstep(.03,.4,uNight);
   col+=emis+alb*uFlash*.6;
   col=applyFog(col,vW,uEye);
-  o=vec4(col*uHdr,uAlpha);
+  if(any(isnan(col))||any(isinf(col))) col=vec3(0.);
+  o=vec4(min(col,vec3(500.))*uHdr,uAlpha);
 }`;
 
 const SHADOW_VS = `layout(location=0) in vec3 aP; uniform mat4 uL,uM; void main(){gl_Position=uL*uM*vec4(aP,1.);}`;
