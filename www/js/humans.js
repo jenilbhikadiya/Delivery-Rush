@@ -448,7 +448,7 @@ function riderIK(H, Gv) {
 }
 function updRider(dt) {
   const v = VEH(G.veh);
-  if (!HUM.rider || v.kind !== 'two') { RIDER.on = false; return; }
+  if (!HUM.rider || v.kind !== 'two' || (FOOT.on && FOOT.phase !== 'mount' && FOOT.phase !== 'dismount')) { RIDER.on = false; return; }
   if (!RIDER.H || RIDER.H.M !== HUM.rider) RIDER.H = newHuman(HUM.rider, pl.x, pl.z, pl.h, 1.0);
   const H = RIDER.H; RIDER.on = true;
   const kind = G.veh === 'cycle' ? 'cycle' : G.veh === 'moto' ? 'moto' : 'scooter', C = RIDE[kind];
@@ -534,7 +534,7 @@ function shout(x, z, pitch) {
 function playerBox() { const v = VEH(G.veh); return v.kind === 'four' ? (G.veh === 'truck' ? [3.4, 1.3] : [2.3, 1.05]) : [.9, .35]; }
 // returns true if the human was struck
 function pedVsPlayer(p, H, dt) {
-  if (G.mode !== 'city' || pl.fallen > 0) return false;
+  if (G.mode !== 'city' || pl.fallen > 0 || FOOT.on) return false;
   const spd = Math.abs(pl.v); const px = H.x + H.ex, pz = H.z + H.ez;
   const dx = px - pl.x, dz = pz - pl.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) return false;
   const c = Math.cos(pl.h), s = Math.sin(pl.h); const lx = dx * c + dz * s, lz = -dx * s + dz * c;
@@ -738,6 +738,7 @@ function updPeds(dt) {
     if (rx < H || rz < H) PEDS.onRoad.push(s.x, s.z);
   }
   if (G.mode === 'city' || G.mode === 'menu') updRider(dt); else RIDER.on = false;
+  if (G.mode === 'city') footPost(dt);
 }
 // cars give way to anybody standing in their lane
 function pedBlocks(c, cx, cz, fx, fz) {
@@ -770,9 +771,11 @@ function drawHumans(pass, eye, planes) {
     if (Hh.chair) { mTRS(_BAGM, Hh.x - Math.cos(Hh.h) * .08, 0, Hh.z - Math.sin(Hh.h) * .08, 0, -Hh.h, 0); drawM(HUM.chair, _BAGM); }
     if (Hh.bag) { mTRS(_BAGM, Hh.hand[0], Hh.hand[1] + .04, Hh.hand[2], 0, -Hh.hd + Math.PI / 2, 0); drawM(HUM.bag, _BAGM); }
   }
+  drawFootBag();
   if (RIDER.on && RIDER.H && (G.state === 'dropping' && RIDER.reach > .3)) { const h = RIDER.H.hand; mTRS(_BAGM, h[0], h[1] + .04, h[2], 0, -pl.h + Math.PI / 2, 0); drawM(HUM.bag, _BAGM); }
 }
 function drawRiderOnly(u, pass, skinOn) {
+  if (!skinOn && FOOT.on) { gl.uniformMatrix4fv(u.uM, false, ID); gl.uniform1f(u.uSkin, 1); drawFoot(u); gl.uniform1f(u.uSkin, 0); } else if (FOOT.on) drawFoot(u);
   if (!RIDER.on || !RIDER.H || G.mode === 'flight') return;
   const fpVis = pass === 'main' && sstep(G.camTP) < .12 && CAM.aer < .05 && pl.fallen <= 0 && !window.CAMO;
   if (fpVis) return;

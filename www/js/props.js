@@ -67,8 +67,9 @@ function solidHit(o, x, z, r) {
 }
 function updProps(dt) {
   if (G.mode !== 'city') return;
-  const v = VEH(G.veh); const r = v.kind === 'four' ? 1.2 : .5; const spd = Math.abs(pl.v);
+  const v = VEH(G.veh); const onFoot = FOOT.on; const r = onFoot ? .3 : v.kind === 'four' ? 1.2 : .5; const spd = onFoot ? 0 : Math.abs(pl.v);
   for (const o of PROPS.solids) {
+    if (onFoot) break;
     if (Math.abs(o.x - pl.x) > 8 || Math.abs(o.z - pl.z) > 8) continue;
     const p = solidHit(o, pl.x, pl.z, r); if (!p) continue;
     pl.x += p[0]; pl.z += p[1];
@@ -81,14 +82,14 @@ function updProps(dt) {
       if (c.hit <= 0) { c.hit = 0; c.x = c.x0; c.z = c.z0; c.y = 0; c.rx = c.rz = 0; }
       continue;
     }
-    if (Math.hypot(c.x - pl.x, c.z - pl.z) < r + .35 && spd > 1) {
+    if (Math.hypot(c.x - pl.x, c.z - pl.z) < r + .35 && (spd > 1 || (onFoot && FOOT.v > 1))) {
       c.hit = 30; const k = spd * .8; c.vx = Math.cos(pl.h) * k + (rnd() - .5) * 3; c.vz = Math.sin(pl.h) * k + (rnd() - .5) * 3; c.vy = 3 + spd * .3;
       pl.v *= .9; if (G.order) G.order.fresh = Math.max(0, G.order.fresh - 1.5); Audio2.noiseHit(Audio2.ctx ? Audio2.ctx.currentTime : 0, 1500, .2, .15, 'bandpass'); G.stats.cones = (G.stats.cones || 0) + 1;
     }
   }
   for (const p of PROPS.pads) {
     p.cd -= dt;
-    if (p.cd < 0 && Math.abs(p.x - pl.x) < 2.2 && Math.abs(p.z - pl.z) < 2.2) {
+    if (p.cd < 0 && !onFoot && Math.abs(p.x - pl.x) < 2.2 && Math.abs(p.z - pl.z) < 2.2) {
       p.cd = 2; pl.v = Math.min(vehStats().top * 1.5, Math.max(pl.v, 4) + 7); pl.boosting = 1; pl.boost = Math.min(1, pl.boost + .25); Audio2.tone(300, 'sawtooth', Audio2.ctx ? Audio2.ctx.currentTime : 0, .01, .12, .5, 1200);
       for (let i = 0; i < 14; i++) emit(pl.x, .3, pl.z, [(rnd() - .5) * 4, 1 + rnd() * 2, (rnd() - .5) * 4], .1, [.4, 1.6, 3, 1], .5, 1);
     }
@@ -119,7 +120,7 @@ function propBlocks(c, cx, cz, fx, fz) {
 function drawProps(pass, eye, planes) {
   const m = PROPS.mesh; if (!m || G.mode !== 'city') return;
   const near = (x, z, d) => Math.abs(x - eye[0]) < d && Math.abs(z - eye[2]) < d;
-  for (const o of PROPS.solids) if (near(o.x, o.z, pass === 'shadow' ? 120 : 220)) drawM(o.type === 'car' ? o.m : m.barrier, M4.mul(M4.T(o.x, 0, o.z), M4.RY(-o.h)));
+  for (const o of PROPS.solids) if (near(o.x, o.z, pass === 'shadow' ? 120 : 220)) drawM(o.ride ? (o.m || PLAYER_MESH[o.ride.id]) : o.type === 'car' ? o.m : m.barrier, M4.mul(M4.T(o.x, o.y || 0, o.z), M4.RY(-o.h)));
   for (const c of PROPS.cones) if (near(c.x, c.z, 110)) drawM(m.cone, c.hit ? M4.chain(M4.T(c.x, c.y, c.z), M4.RX(c.rx), M4.RZ(c.rz)) : M4.T(c.x, 0, c.z));
   for (const w of PROPS.cows) if (near(w.x, w.z, 150)) drawM(m.cow, M4.chain(M4.T(w.x, 0, w.z), M4.RY(-w.h), M4.RZ(Math.sin(w.t * 6) * .02 * w.v)));
   if (pass === 'shadow') return;

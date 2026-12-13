@@ -218,7 +218,7 @@ function updPlayer(dt) {
   // traffic collisions: impulse-based, both bodies react
   pl.crashCd -= dt;
   const myL = vs.kind === 'four' ? (G.veh === 'truck' ? 4.7 : 2.55) : 1.0, myW = vs.kind === 'four' ? (G.veh === 'truck' ? 1.3 : 1.1) : .38;
-  const myM = { cycle: 95, scooter: 190, moto: 260, van: 2400, truck: 12000 }[G.veh] || 300;
+  const myM = { cycle: 95, scooter: 190, moto: 260, van: 2400, truck: 12000, car: 1300 }[G.veh] || 300;
   for (const c of cars) {
     const [cx, cz, ch] = carPos(c); if (Math.abs(cx - pl.x) > 14 || Math.abs(cz - pl.z) > 14) continue;
     const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2); if (!hit) continue;
@@ -267,14 +267,15 @@ function crash(k, what, cx, cz) {
   if (G.order) G.order.fresh = Math.max(0, G.order.fresh - k * (G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
-  G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
+  if (!pl.rental && !FOOT.on) G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
   if (navigator.vibrate) try { navigator.vibrate(40 + k * 120); } catch (e) { }
 }
 
 // ---------------- plane / flight ----------------
 const FL = { route: [], hoop: 0, dest: null, t: 0, landing: 0, from: null, to: null, cargo: null, score: 0 };
 function startFlight(toCity, cargo) {
-  G.mode = 'flight'; G.prevVeh = G.veh === 'plane' ? (G.prevVeh || 'scooter') : G.veh; G.veh = 'plane';
+  footReset();
+  G.mode = 'flight'; G.prevVeh = G.veh === 'plane' ? (G.prevVeh || 'scooter') : (G.myVeh || G.veh); G.veh = 'plane';
   FL.from = CITY.def; FL.to = toCity; FL.cargo = cargo; FL.t = 0; FL.landing = 0; FL.hoop = 0; FL.score = 0;
   const dist = 5200 + Math.min(4000, geoDist(CITY.def, toCity) * .25);
   const rng = mulberry(CITY.def.seed * 13 + toCity.seed);

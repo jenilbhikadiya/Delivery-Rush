@@ -9,6 +9,13 @@ planar wet-road reflections, SSAO, bloom, ACES tone mapping, a day/night cycle w
 and lightning, GPU rain particles, traffic, pedestrians and street obstacles. All audio is synthesized with WebAudio.
 Quality tiers (Low/Medium/High/Ultra) plus dynamic resolution keep it smooth on Android and iOS.
 
+### On foot
+
+Stop and tap **HOP OFF** / **GET OUT** (or press `F`) to leave your vehicle; it stays parked where you left it (blue pin on the minimap).
+On foot, use the joystick (push to the edge to run) or `WASD` + `Shift`, and drag the screen to look around. Walk up to any parked
+scooter, cycle, motorbike or car and tap **RIDE** / **DRIVE**: your own vehicles are free, share rides cost a small one-time fee per city.
+Food and parcels up to 15 kg can be carried to the door on foot for a +12% doorstep tip; heavier loads need a vehicle.
+
 ### Code map (`www/js/`)
 
 | File | What it does |
@@ -19,12 +26,13 @@ Quality tiers (Low/Medium/High/Ultra) plus dynamic resolution keep it smooth on 
 | `sim.js` | Time of day, weather, traffic, vehicle and flight physics, particles |
 | `props.js` | Roadworks, parked cars, speed pads, coins, cows |
 | `humans.js` | Skinned human characters (13-bone skeleton, GPU skinning, IK rider), pedestrians, restaurant staff, diners, customers |
+| `foot.js` | On-foot mode: walk/run with a joystick, walk up to any parked ride (your own, share scooters/cycles, share cars), hop on/climb in with a blended mount animation, hop off; doorstep deliveries |
 | `render.js` | Render passes, quality tiers, dynamic resolution, camera |
 | `audio.js` | Synthesized engine, rain, thunder, horns and UI sounds |
 | `game.js` | Career, orders, contracts, garage, world map, HUD, input, main loop, `?demo=1` |
 
 Debug URL options: `?demo=1` autopilot, `?q=0..3` quality, `?time=dawn|noon|sunset|night`, `?weather=clear|rain|storm`,
-`?city=sakura`, `?veh=moto`, `?flight=1`, `?fps`. Packaged for Android and iOS with [Capacitor](https://capacitorjs.com).
+`?city=sakura`, `?veh=moto`, `?flight=1`, `?foot` (start on foot), `?fps`. Packaged for Android and iOS with [Capacitor](https://capacitorjs.com).
 
 ## Layout
 
