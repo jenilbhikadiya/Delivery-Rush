@@ -83,6 +83,11 @@ function resize(force) {
   if (R.q) buildTargets();
 }
 addEventListener('resize', () => resize());
+// Rotation: some WebViews (iOS WKWebView especially) report the old size on the first event, so re-check after the turn settles.
+const onTurn = () => { resize(); setTimeout(resize, 120); setTimeout(resize, 400); };
+addEventListener('orientationchange', onTurn);
+if (window.visualViewport) visualViewport.addEventListener('resize', onTurn);
+if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', onTurn);
 function dynamicRes(dt) {
   R.ft = lerp(R.ft, dt, .05); R.fps = 1 / R.ft; R.frames++;
   if (!R.auto || DEMO) return;
@@ -177,6 +182,13 @@ function computeCamera(dt) {
   }
   CAM.eye = eye; CAM.tgt = tgt; CAM.roll = roll; CAM.fov = fov;
   if (window.CAMO) { CAM.eye = CAMO.eye; CAM.tgt = CAMO.tgt; CAM.roll = 0; CAM.fov = CAMO.fov || .9; } // debug/test camera
+  CAM.fov = fitFov(CAM.fov, R.rw / R.rh);
+}
+// FOVs are tuned as vertical angles for portrait phones. On wide (landscape) screens cap the horizontal
+// angle at what a 1.6:1 screen would show, so the view does not turn fish-eye when the phone is rotated.
+function fitFov(fov, aspect) {
+  const L = 1.6; if (!(aspect > L)) return fov;
+  return 2 * Math.atan(Math.tan(fov / 2) * L / aspect);
 }
 
 // ---------------- draw helpers ----------------
