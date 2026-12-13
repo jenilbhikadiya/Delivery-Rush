@@ -70,6 +70,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bG.on{background:rgba(19,163,90,.95);color:#fff}#bB.on{background:rgba(220,60,50,.95);color:#fff}
 #bN{position:absolute;right:calc(150px + var(--sr));bottom:calc(104px + var(--sb));width:52px;height:52px;background:rgba(40,120,255,.4)}#bN.on{background:rgba(60,160,255,.95)}
 #bH{position:absolute;right:calc(150px + var(--sr));bottom:calc(30px + var(--sb));width:48px;height:48px;font-size:18px}
+#bE{position:absolute;right:calc(18px + var(--sr));bottom:calc(112px + var(--sb));width:auto;min-width:76px;height:44px;padding:0 14px;border-radius:22px;background:rgba(255,197,49,.92);color:#111;border:0;font:900 13px Inter,sans-serif;letter-spacing:.5px;box-shadow:0 4px 14px rgba(0,0,0,.4);display:none}
+#bE.show{display:block}
+#joy{position:absolute;left:calc(16px + var(--sl));bottom:calc(20px + var(--sb));width:136px;height:136px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:radial-gradient(circle,rgba(20,24,32,.15),rgba(20,24,32,.45));pointer-events:auto;touch-action:none;display:none}
+#joyK{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+#joy small{position:absolute;left:0;right:0;bottom:-16px;text-align:center;font:700 9px Inter;opacity:.7;letter-spacing:1px}
+.onfoot #joy{display:block}.onfoot #speedo{display:none}.onfoot #ctrlL,.onfoot #ctrlR,.onfoot #bN,.onfoot #bH,.onfoot #btnCam{display:none}.onfoot #bE{bottom:calc(40px + var(--sb));height:64px;border-radius:32px;font-size:15px;min-width:96px}
 #fps{position:absolute;bottom:calc(4px + var(--sb));left:50%;transform:translateX(-50%);font:600 10px monospace;opacity:.7}
 #tap{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #fff;opacity:0}
 #title,#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.45))}
@@ -136,6 +142,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div id="ctrlL"><button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button></div>
   <div id="ctrlR"><button class="cb" id="bB">BRAKE</button><button class="cb" id="bG">GAS</button></div>
   <button class="cb" id="bN">⚡</button><button class="cb" id="bH">📯</button>
+  <button id="bE"></button><div id="joy"><div id="joyK"></div><small>PUSH TO RUN</small></div>
   <div id="fps"></div>
   <div id="tap"></div>
 </div>
@@ -155,6 +162,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 <script src="js/sim.js"></script>
 <script src="js/props.js"></script>
 <script src="js/humans.js"></script>
+<script src="js/foot.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
 <script>

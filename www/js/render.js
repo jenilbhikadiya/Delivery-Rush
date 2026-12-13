@@ -127,6 +127,7 @@ function rebuildPlayerMesh() {
   const paint = hex(G.paint || '#2d3e50'), jacket = hex(G.jacket || '#1f9d55');
   for (const v of VEHICLES) {
     if (v.kind === 'two') PLAYER_MESH[v.id] = twoWheelerMesh(v.id === 'cycle' ? 'cycle' : v.id === 'moto' ? 'moto' : 'scooter', paint, jacket);
+    else if (v.id === 'car') PLAYER_MESH[v.id] = carMesh(paint, 'sedan');
     else if (v.kind === 'four') PLAYER_MESH[v.id] = playerFourMesh(v.id, v.id === 'van' ? hex('#f4f4f4') : paint);
     else PLAYER_MESH[v.id] = planeMesh(paint);
   }
@@ -154,6 +155,12 @@ function computeCamera(dt) {
     const w = sstep(G.camTP);
     eye = V.lerp(fpE, tpE, w); tgt = V.lerp(fpT, tpT, w);
     roll = lerp(pl.lean * .45, pl.lean * .15, w); fov = lerp(1.28, 1.12, w) + Math.min(spd / 20, 1) * .1 + pl.boosting * .14;
+    if (FOOT.on && FOOT.phase !== 'mount') { // over-the-shoulder chase camera while walking, pulled in when a wall is behind
+      const cy = Math.cos(FOOT.camYaw), sy = Math.sin(FOOT.camYaw); let bk = 4.4;
+      while (bk > 1.4 && insideBuilding(FOOT.x - cy * bk, FOOT.z - sy * bk)) bk -= .3;
+      eye = [FOOT.x - cy * bk + sy * .45, 1.55 + bk * .2, FOOT.z - sy * bk - cy * .45]; tgt = [FOOT.x + cy * 2 + sy * .45, 1.2, FOOT.z + sy * 2 - cy * .45];
+      roll = 0; fov = 1.08 + Math.min(FOOT.v / FOOT.RUN, 1) * .08;
+    }
   }
   // smooth chase camera
   if (!CAM.ce || dt === 0) { CAM.ce = eye; CAM.ct = tgt; }
@@ -210,7 +217,7 @@ function sceneDraw(planes, pass, eye) {
   if (isMain) gl.uniform1f(u.uBrake, pl.brk > .3 ? 1 : 0);
   drawProps(pass, eye, planes);
   const fpVis = pass === 'main' && sstep(G.camTP) < .12 && CAM.aer < .05 && !window.CAMO;
-  if (!fpVis || pass === 'shadow') drawM(PLAYER_MESH[G.veh], playerMatrix());
+  if (footShowVeh() && (!fpVis || pass === 'shadow')) drawM(curVehMesh(), playerMatrix());
   drawHumans(pass, eye, planes);
   // parked plane at the airport
   if (CITY.airport && G.owned.includes('plane')) drawM(PLAYER_MESH.plane, M4.chain(M4.T(EXT / 2 + 40, 2.2, -102), M4.RY(.2)));

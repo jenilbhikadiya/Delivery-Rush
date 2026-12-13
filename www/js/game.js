@@ -25,14 +25,14 @@ const G = {
 const ev = n => G.events.push({ t: +G.t.toFixed(3), n });
 function save() {
   if (DEMO) return;
-  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, dmg: G.dmg, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : G.veh, owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
+  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, dmg: G.dmg, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : (G.myVeh || G.veh), owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
 }
 function loadSave() {
   const s = Store.load(); if (!s) return;
   for (const k of ['dmg', 'cash', 'xp', 'rank', 'orders', 'ratingSum', 'ratingN', 'veh', 'owned', 'upg', 'city', 'visited', 'contracts', 'ach', 'paint', 'jacket']) if (s[k] !== undefined) G[k] = s[k];
   Object.assign(G.stats, s.stats || {}); Object.assign(G.settings, s.settings || {}); if (s.tod !== undefined) W.tod = s.tod;
   if (!CITIES.find(c => c.id === G.city)) G.city = 'chaipur';
-  if (!VEH(G.veh)) G.veh = 'scooter';
+  if (!VEH(G.veh) || VEH(G.veh).rental || !G.owned.includes(G.veh)) G.veh = 'scooter';
 }
 const cityIdx = id => CITIES.findIndex(c => c.id === id);
 const cityMult = () => 1 + cityIdx(G.city) * .18;
@@ -47,7 +47,8 @@ function loadCity(id, keepPlayer) {
   G.city = def.id; if (!G.visited.includes(def.id)) { G.visited.push(def.id); checkAch(); }
   generateCity(def);
   if (R.q) buildPrograms();
-  spawnProps(); spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20);
+  footReset();
+  spawnProps(); spawnTraffic(R.q ? R.q.density : .7); spawnPeds(R.q ? R.q.peds : 20); spawnRides();
   if (!keepPlayer) {
     const ap = CITY.airport;
     Object.assign(pl, { x: Math.round(EXT / 2 / S) * S + 3, z: -20, h: Math.PI / 2 * -1, v: 0, steer: 0, lean: 0, y: 0, pitch: 0, roll: 0 });
@@ -126,7 +127,9 @@ function updGame(dt) {
   if (G.state === 'pickup' || G.state === 'deliver') {
     G.timer -= dt; const d = Math.hypot(G.target[0] - pl.x, G.target[1] - pl.z);
     if (G.timer < 0 && G.order) G.order.fresh = Math.max(0, G.order.fresh - dt * .6);
-    if (d < 7 && Math.abs(pl.v) < 2.5) arrive();
+    if (FOOT.on) { // on foot: walk up to the door (heavy loads still need a vehicle)
+      if (FOOT.phase === 'walk' && d < 10 && FOOT.down <= 0) { if (G.order && G.order.kg > 15 && G.order.type !== 'air') { if (G.t - (G.heavyT || -9) > 4) { G.heavyT = G.t; toast('TOO HEAVY TO CARRY<small>Bring your vehicle closer</small>'); } } else arrive(); }
+    } else if (d < 7 && Math.abs(pl.v) < 2.5) arrive();
   }
   if (G.state === 'picking' || G.state === 'dropping') {
     G.dwell += dt;
@@ -149,6 +152,7 @@ function completeDelivery() {
   const tl = clamp(G.timer / o.time, 0, 1);
   let tip = Math.round(o.pay * (tl * .3 + (stars === 5 ? .1 : 0)) * (1 + .05 * ((G.upg[G.veh] || {}).bag || 0)));
   if (G.veh === 'cycle') tip += Math.round(o.pay * .3);
+  const door = FOOT.on && G.order.kg <= 15 ? Math.round(o.pay * .12) : 0; tip += door;
   const rainB = W.rain > .3 ? Math.round(o.pay * .2) : 0, nightB = LIGHT.night > .5 ? Math.round(o.pay * .15) : 0;
   let pay = late > 0 ? Math.round(o.pay * .6) : o.pay;
   G.streak = stars === 5 ? G.streak + 1 : 0; G.stats.bestStreak = Math.max(G.stats.bestStreak, G.streak);
@@ -158,8 +162,8 @@ function completeDelivery() {
   G.stats.deliveries++; G.stats.earned += total; if (stars === 5) G.stats.perfect++; if (LIGHT.night > .5) G.stats.night++; if (W.rain > .3) G.stats.rain++;
   const xp = Math.round(o.xp * (stars / 5) * (1 + G.streak * .02)); G.xpGain(xp);
   G.lastTime = G.t - G.deliveryStart; G.doneAt = G.t; G.lastPay = total;
-  toast(`+${money(total)}<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · +${xp} XP${tip ? ' · tip ' + money(tip) : ''}${streakB ? ' · streak ×' + G.streak : ''}</small>`);
-  ev('delivered'); Audio2.cash(); confetti(pl.x + Math.cos(pl.h) * 2, 1.5, pl.z + Math.sin(pl.h) * 2);
+  toast(`+${money(total)}<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · +${xp} XP${tip ? ' · tip ' + money(tip) : ''}${streakB ? ' · streak ×' + G.streak : ''}${door ? ' · doorstep' : ''}</small>`);
+  ev('delivered'); Audio2.cash(); confetti(pl.x + Math.cos(pl.h) * 2, 1.5, pl.z + Math.sin(pl.h) * 2); G.stats.doorstep = (G.stats.doorstep || 0) + (door ? 1 : 0);
   contractProgress({ type: o.type, stars, total, veh: G.veh });
   G.order = null; G.target = null; G.state = DEMO ? 'done' : 'idle'; G.nextOffer = G.t + 3;
   checkAch(); save();
@@ -216,7 +220,7 @@ const ACH = [
   ['r10', 'Rank 10', () => G.rank >= 10], ['r25', 'Rank 25', () => G.rank >= 25], ['r50', 'Rank 50', () => G.rank >= 50], ['r100', 'Rank 100 · Legend', () => G.rank >= 100],
   ['lakh', 'Earn ₹1 lakh', () => G.stats.earned >= 1e5], ['crore', 'Earn ₹1 crore', () => G.stats.earned >= 1e7],
   ['streak10', '10 perfect in a row', () => G.stats.bestStreak >= 10], ['air1', 'First air cargo', () => G.stats.air >= 1], ['air50', '50 air cargo runs', () => G.stats.air >= 50],
-  ['globe', 'Visit every city', () => G.visited.length >= CITIES.length], ['fleet', 'Own every vehicle', () => VEHICLES.every(v => G.owned.includes(v.id))],
+  ['globe', 'Visit every city', () => G.visited.length >= CITIES.length], ['fleet', 'Own every vehicle', () => VEHICLES.every(v => v.rental || G.owned.includes(v.id))],
   ['night50', '50 night deliveries', () => G.stats.night >= 50], ['rain50', '50 rain deliveries', () => G.stats.rain >= 50],
 ];
 function checkAch() { for (const [id, name, f] of ACH) if (!G.ach.includes(id) && f()) { G.ach.push(id); setTimeout(() => toast('ACHIEVEMENT<small>' + name + '</small>'), 3400); } }
@@ -282,11 +286,12 @@ const UI = {
   syncSettings() { if (!$('panel').classList.contains('hide') && $('panelTitle').textContent === 'Settings') this.settings(); },
   // ---- garage ----
   garage() {
-    const cur = G.veh === 'plane' ? G.prevVeh : G.veh;
+    const cur = G.veh === 'plane' ? G.prevVeh : (G.myVeh || G.veh);
     let h = '<div class="sect">Vehicles</div>';
     for (const v of VEHICLES) {
+      if (v.rental) continue;
       const own = G.owned.includes(v.id), lock = G.rank < v.rank;
-      let btn = own ? (v.kind === 'plane' ? '<span class="tag">Owned · use from airport</span>' : cur === v.id ? '<span class="tag on">In use</span>' : `<button data-use="${v.id}">Use</button>`) : lock ? `<span class="tag">Rank ${v.rank}</span>` : `<button data-buy="${v.id}" ${G.cash < v.cost ? 'disabled' : ''}>${money(v.cost)}</button>`;
+      let btn = own ? (v.kind === 'plane' ? '<span class="tag">Owned · use from airport</span>' : cur === v.id ? (FOOT.on || pl.rental ? `<button data-use="${v.id}">Bring here</button>` : '<span class="tag on">In use</span>') : `<button data-use="${v.id}">Use</button>`) : lock ? `<span class="tag">Rank ${v.rank}</span>` : `<button data-buy="${v.id}" ${G.cash < v.cost ? 'disabled' : ''}>${money(v.cost)}</button>`;
       h += `<div class="item ${lock ? 'locked' : ''}"><div><b>${v.name}</b><small>${v.desc}<br>Top ${Math.round(v.top * 3.6)} km/h · carries ${v.maxKg >= 1000 ? v.maxKg / 1000 + ' t' : v.maxKg + ' kg'}</small></div>${btn}</div>`;
     }
     const vu = G.upg[cur] || {}; const tc = TIERCOST[cur] || 1;
@@ -302,8 +307,8 @@ const UI = {
     h += '<div class="sect">Rider jacket</div><div class="sw">' + PAINTS.map(p => `<i data-jacket="${p}" style="background:${p}" class="${G.jacket === p ? 'on' : ''}"></i>`).join('') + '</div>';
     this.openPanel('Garage · ' + money(G.cash), h);
     const body = $('panelBody');
-    body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const v = VEH(b.dataset.buy); if (G.cash >= v.cost) { G.cash -= v.cost; G.owned.push(v.id); if (v.kind !== 'plane') G.veh = v.id; Audio2.cash(); checkAch(); ensureContracts(); save(); this.garage(); } });
-    body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (G.order && G.order.kg > VEH(b.dataset.use).maxKg) { toast('TOO HEAVY<small>Finish this order first</small>'); return; } G.veh = b.dataset.use; Audio2.click(); save(); this.garage(); });
+    body.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const v = VEH(b.dataset.buy); if (G.cash >= v.cost) { G.cash -= v.cost; G.owned.push(v.id); if (v.kind !== 'plane') garageUse(v.id); Audio2.cash(); checkAch(); ensureContracts(); save(); this.garage(); } });
+    body.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (G.order && G.order.kg > VEH(b.dataset.use).maxKg) { toast('TOO HEAVY<small>Finish this order first</small>'); return; } garageUse(b.dataset.use); Audio2.click(); save(); this.garage(); });
     body.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const id = b.dataset.up; const lv = (G.upg[cur] || {})[id] || 0; const cost = Math.round(400 * tc * Math.pow(lv + 1, 1.7) / 50) * 50; if (G.cash >= cost) { G.cash -= cost; G.upg[cur] = Object.assign({}, G.upg[cur], { [id]: lv + 1 }); Audio2.cash(); save(); this.garage(); } });
     body.querySelectorAll('[data-repair]').forEach(b => b.onclick = () => { const dm = G.dmg[cur] || 0, rep = Math.round(dm * 12 * tc / 10) * 10; if (G.cash >= rep) { G.cash -= rep; G.dmg[cur] = 0; Audio2.cash(); save(); this.garage(); } });
     body.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { G.paint = b.dataset.paint; rebuildPlayerMesh(); save(); this.garage(); });
@@ -401,6 +406,7 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { x.strokeStyle = '#36c5ff'; x.lineWidth = 5 / sc; x.lineJoin = 'round'; x.beginPath(); x.moveTo(pl.x, pl.z); for (let k = G.wp; k < G.route.length; k++) x.lineTo(G.route[k][0], G.route[k][1]); x.stroke(); }
   const pin = (p, c) => { x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
   for (const r of CITY.rests) { x.fillStyle = 'rgba(255,138,61,.6)'; x.beginPath(); x.arc(r.target[0], r.target[1], 3.5 / sc, 0, 7); x.fill(); }
+  footMapPins(x, sc);
   const o = G.order || G.offer;
   if (o && ['offer', 'pickup', 'picking'].includes(G.state)) pin(o.from, '#ff8a3d'); if (o && o.type !== 'air' && ['offer', 'pickup', 'picking', 'deliver', 'dropping'].includes(G.state)) pin(o.to, '#4cd964');
   x.restore(); x.save(); x.translate(cx, cy); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fill(); x.strokeStyle = '#1a6dff'; x.lineWidth = 2; x.stroke(); x.restore();
@@ -421,17 +427,17 @@ const setT = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).text
 function hud() {
   const st = G.state, fl = G.mode === 'flight';
   document.body.classList.toggle('flying', fl);
-  setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
+  setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: FOOT.on ? 'On foot · waiting for orders' : 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
   const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
   setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? '▲ ' + Math.round(distLeft()) + ' m' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
   if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
   setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
-  setT('rating', rating().toFixed(1)); setT('orders', G.orders); setT('cityName', CITY.def.name + ' · ' + VEH(G.veh).name);
+  setT('rating', rating().toFixed(1)); setT('orders', G.orders); setT('cityName', CITY.def.name + ' · ' + (FOOT.on ? 'On foot' : pl.rental ? RENT_NAME[G.veh] || VEH(G.veh).name : VEH(G.veh).name));
   const oy = st === 'offer' ? 1 - sstep((G.t - G.offerT) / .35) : 1; $('offer').style.transform = `translateY(calc(${(oy * 100).toFixed(1)}% + ${(oy * 220).toFixed(0)}px))`;
   setT('ofTime', Math.ceil(G.timer) + 's'); $('ofBar').style.width = (st === 'offer' ? G.timer / 15 * 100 : 0) + '%';
   const ta = G.t - G.toastT; $('toast').style.opacity = ta < 2.6 ? Math.min(1, ta * 6) * (1 - sstep((ta - 2.1) / .5)) : 0; $('toast').style.transform = `scale(${ta < 2.6 ? 1 + .25 * Math.max(0, 1 - ta * 5) : 1})`;
   const pr = st === 'picking' || st === 'dropping'; $('prog').style.opacity = pr ? 1 : 0; setT('progtxt', st === 'picking' ? 'Collecting from ' + (G.order ? G.order.rest.name : '') + '…' : 'Handing over to ' + (G.order ? G.order.cust : '') + '…'); $('progbar').style.width = (pr ? G.dwell / 1.4 * 100 : 0) + '%';
-  setT('kmh', Math.round(Math.abs(pl.v) * 3.6)); { const hp = 100 - Math.round(G.dmg[G.veh] || 0); setT('hp', hp < 100 ? '🔧 ' + hp + '%' : ''); } $('boostbar').style.width = (pl.boost * 100).toFixed(0) + '%';
+  setT('kmh', Math.round(Math.abs(pl.v) * 3.6)); { const hp = FOOT.on || pl.rental ? 100 : 100 - Math.round(G.dmg[G.veh] || 0); setT('hp', hp < 100 ? '🔧 ' + hp + '%' : ''); } $('boostbar').style.width = (pl.boost * 100).toFixed(0) + '%';
   if (fl) { setT('alt', Math.round(pl.y) + ' m'); }
   for (const [id, on] of [['bG', pl.thr > .5], ['bB', pl.brk > .3], ['bL', pl.steer < -.3], ['bR', pl.steer > .3], ['bN', pl.boosting > .3]]) $(id).classList.toggle('on', !!on);
   if (fl) { setT('bG', '▲'); setT('bB', '▼'); } else { setT('bG', 'GAS'); setT('bB', 'BRAKE'); }
@@ -439,6 +445,7 @@ function hud() {
   if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; }
   if (!fl) { mini.clearRect(0, 0, 192, 192); drawMap(mini, 96, 96, 94, .55, true); }
   if ((phoneTick++) % 3 === 0 && !fl) drawPhone();
+  if (!fl) footHud();
   if (UI.fps) setT('fps', Math.round(R.fps) + ' fps · ' + R.q.name + ' ' + Math.round(R.scale * 100) + '%'); else setT('fps', '');
 }
 
@@ -475,7 +482,7 @@ function step(dt) {
     else if (G.mode === 'city') G.camTP += clamp(G.camTPgoal - G.camTP, -dt * 2.5, dt * 2.5);
     if (UI.intro) { const e = G.t - G.startAt; CAM.aer = 1 - sstep(e / 2.5); $('hud').style.opacity = sstep((e - 2) / .5); if (e > 2.6) { UI.intro = 0; CAM.aer = 0; if (!G.order) G.nextOffer = G.t + .5; } }
     updWeather(dt);
-    if (G.mode === 'flight') updFlight(dt); else if (G.mode === 'city') updPlayer(dt);
+    if (G.mode === 'flight') updFlight(dt); else if (G.mode === 'city') { if (FOOT.on) updFoot(dt); else updPlayer(dt); }
     updProps(dt); updCars(dt); updPeds(dt); updGame(dt); updParticles(dt);
   }
   dynamicRes(dt);
@@ -504,7 +511,7 @@ function boot() {
   if (QS.get('time')) { W.timeMode = 'fixed'; W.tod = { dawn: 6.5, noon: 12, sunset: 18.2, night: 22 }[QS.get('time')] ?? +QS.get('time'); }
   if (QS.get('weather')) { W.mode = QS.get('weather'); W.nextChange = 0; updWeather(0); W.rain = W.rainT; W.wet = W.rain > .1 ? 1 : 0; }
   G.camTPgoal = G.settings.cam || (VEH(G.veh).kind === 'four' ? 1 : 0); G.camTP = G.camTPgoal;
-  UI.init();
+  UI.init(); bindFootControls(); G.myVeh = G.veh;
   if (DEMO) {
     document.body.classList.add('demo');
     G.mode = 'city'; G.state = 'idle'; G.nextOffer = 0; $('hud').style.opacity = 0; $('title').classList.remove('hide'); $('menuBtns').style.display = 'none';
@@ -514,6 +521,7 @@ function boot() {
     CAM.aerMode = 'city'; CAM.aer = 1; $('hud').style.opacity = 0;
     if (QS.has('flight')) { G.mode = 'city'; $('title').classList.add('hide'); startFlight(CITIES[1], null); CAM.aer = 0; $('hud').style.opacity = 1; }
     if (QS.has('play')) { UI.play(); }
+    if (QS.has('foot')) { G.mode = 'city'; UI.intro = 0; CAM.aer = 0; $('hud').style.opacity = 1; startDismount(); FOOT.t = 9; updFoot(0); }
     let last = performance.now(), hidden = false;
     document.addEventListener('visibilitychange', () => { hidden = document.hidden; if (hidden) { save(); if (Audio2.ctx) Audio2.ctx.suspend(); } else { last = performance.now(); if (Audio2.ctx && G.settings.sound) Audio2.ctx.resume(); } });
     addEventListener('pagehide', save);
@@ -523,3 +531,14 @@ function boot() {
   $('loading').classList.add('hide');
 }
 boot();
+// garage "Use"/"Buy": switch your own vehicle; when on foot or in a share ride, it is dropped off next to you
+function garageUse(id) {
+  G.myVeh = id;
+  if (!FOOT.on && !pl.rental) { G.veh = id; return; }
+  const o = FOOT.own; if (o) { const i = PROPS.solids.indexOf(o); if (i >= 0) PROPS.solids.splice(i, 1); }
+  const v = VEH(id), L = v.kind === 'four' ? (id === 'truck' ? [4.7, 1.3] : [2.55, 1.05]) : [.95, .38];
+  let x = pl.x + Math.cos(pl.h) * 3.5, z = pl.z + Math.sin(pl.h) * 3.5; if (!walkable(x, z)) { x = pl.x; z = pl.z; }
+  const ent = { type: 'ride', x, z, y: 0, h: pl.h, hl: L[0], hw: L[1], m: null, ride: { id, own: true, paid: true } };
+  if (FOOT.on) { PROPS.solids.push(ent); FOOT.own = ent; } else { const nx = pl.x - Math.sin(pl.h) * 6, nz = pl.z + Math.cos(pl.h) * 6; ent.x = walkable(nx, nz) ? nx : pl.x - Math.cos(pl.h) * 8; ent.z = walkable(nx, nz) ? nz : pl.z - Math.sin(pl.h) * 8; PROPS.solids.push(ent); FOOT.own = ent; }
+  toast('DROPPED OFF<small>Your ' + v.name + ' is parked nearby</small>');
+}
