@@ -117,6 +117,39 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px Inter;letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
 @media (max-height:560px){#title h1{font-size:46px}#menuBtns{margin-top:16px}}
+/* Phone held sideways: short and wide. Keep the play area clear in the middle, controls in the thumb corners,
+   info along the top edge, and the order card between the two thumb clusters. Insets cover the notch side. */
+@media (orientation:landscape) and (max-height:560px){
+#topbar{top:calc(6px + var(--st))}
+#obj{font-size:12px;padding:0 calc(170px + var(--sr)) 0 calc(150px + var(--sl))}
+#timer{font-size:15px;margin-top:3px;padding:2px 12px}#dist{margin-top:3px;font-size:11px}
+#wallet{top:calc(8px + var(--st));gap:4px}
+.pill{font-size:13px;padding:3px 9px}
+#ctr{display:none}
+#mini{top:calc(8px + var(--st));right:calc(60px + var(--sr));width:84px;height:84px}
+#btnMenu{top:calc(8px + var(--st))}#btnCam{top:calc(54px + var(--st))}
+#speedo{bottom:calc(96px + var(--sb));left:calc(12px + var(--sl))}
+#speedo b{font-size:26px}
+#ctrlL,#ctrlR{bottom:calc(12px + var(--sb))}
+.cb{width:60px;height:60px}#bG,#bB{width:58px;height:76px}
+#bN{right:calc(18px + var(--sr));bottom:calc(100px + var(--sb));width:50px;height:50px}
+#bH{right:calc(78px + var(--sr));bottom:calc(102px + var(--sb));width:46px;height:46px}
+#bE{right:calc(18px + var(--sr));bottom:calc(160px + var(--sb))}
+#offer{left:calc(160px + var(--sl));right:calc(160px + var(--sr));bottom:calc(10px + var(--sb));max-width:420px;padding:10px 12px;border-radius:16px}
+#offer .row{margin-top:6px}#offer .meta{margin-top:6px}#offer .btns{margin-top:8px}
+#accept,#skip{height:40px}#offer .ico{width:36px;height:36px;font-size:17px}#offer .pay{font-size:19px}
+#toast{top:26%;font-size:26px}
+#prog{left:25%;right:25%;top:56%}
+#joy{width:124px;height:124px;bottom:calc(16px + var(--sb))}
+.onfoot #bE{bottom:calc(30px + var(--sb))}
+#title h1,#end h1{font-size:44px}#title p{margin-top:8px}
+#end .stats{margin-top:12px}#end .tags{margin-top:10px;max-width:520px}
+#panel{top:calc(10px + var(--st));bottom:calc(10px + var(--sb));width:min(88vw,600px)}
+#panel .ph{padding:10px 16px 6px;font-size:18px}
+#globe{width:min(100%,62vh);margin:0 auto}
+}
+/* Tablets and big screens held sideways: same corners, just stop the order card spanning the whole width. */
+@media (orientation:landscape) and (min-height:561px){#offer{max-width:440px}}
 </style></head>
 <body>
 <canvas id="c"></canvas>
