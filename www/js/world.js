@@ -298,10 +298,10 @@ function generateCity(def) {
       if (def.biome === 'desert' && dc > .5) h = Math.min(h, 12);
       building(L[0], L[1], L[2], L[3], h, out, col);
       // customer door spots on outward faces
-      if (out.nz) spots.push([(L[0] + L[2]) / 2, bj * S]);
-      if (out.pz) spots.push([(L[0] + L[2]) / 2, (bj + 1) * S]);
-      if (out.nx) spots.push([bi * S, (L[1] + L[3]) / 2]);
-      if (out.px) spots.push([(bi + 1) * S, (L[1] + L[3]) / 2]);
+      if (out.nz) spots.push([(L[0] + L[2]) / 2, bj * S, 0, 1]);
+      if (out.pz) spots.push([(L[0] + L[2]) / 2, (bj + 1) * S, 0, -1]);
+      if (out.nx) spots.push([bi * S, (L[1] + L[3]) / 2, 1, 0]);
+      if (out.px) spots.push([(bi + 1) * S, (L[1] + L[3]) / 2, -1, 0]);
     });
   }
   // roads
@@ -576,12 +576,7 @@ function twoWheelerMesh(kind, paint, jacket) {
     g.bx(.78, .95, 0, .06, .16, .2, [1.6, 1.5, 1.2], 9); g.bx(-.65, .82, 0, .04, .1, .2, [1.4, .1, .08], 10);
     g.with(M4.chain(M4.T(-.4, .4, .2), M4.RZ(.15)), () => g.box(0, 0, 0, .7, .08, .08, rim, 13));
   }
-  // rider
-  const jn = hex('#2c3e6b');
-  g.with(M4.chain(M4.T(-.05, .7, .15), M4.RZ(.6)), () => g.box(0, 0, 0, .6, .2, .18, jn, 19)); g.with(M4.chain(M4.T(-.05, .7, -.15), M4.RZ(-.2)), () => g.box(0, 0, 0, .6, .2, .18, jn, 19));
-  g.with(M4.chain(M4.T(-.12, 1.35, 0), M4.RZ(-.35)), () => g.box(0, 0, 0, .36, .62, .5, jacket, 19));
-  g.bx(.02, 1.7, 0, .24, .26, .24, C.skin[0], 19); g.sphere(.02, 1.9, 0, .2, hex('#d63031'), 11, 8, .9); g.bx(.17, 1.86, 0, .06, .1, .3, hex('#222'), 7);
-  for (const z of [.24, -.24]) g.with(M4.chain(M4.T(.25, 1.38, z * 1.1), M4.RZ(-1.0)), () => g.box(0, 0, 0, .12, .5, .12, jacket, 19));
+  // (the rider is a skinned character drawn separately, see humans.js)
   // delivery box
   g.bx(-.62, 1.05, 0, .62, .62, .62, hex('#f4c20d'), 11); g.bx(-.62, 1.3, 0, .64, .1, .64, hex('#e8572a'), 11);
   return g.build();
@@ -600,20 +595,6 @@ function planeMesh(paint) {
   return g.build();
 }
 function playerFourMesh(kind, paint) { return carMesh(paint, kind); }
-
-// pedestrians
-function pedMeshes() {
-  const out = [];
-  const shirts = ['#c0392b', '#2980b9', '#27ae60', '#f39c12', '#8e44ad', '#ecf0f1', '#34495e', '#d35400'].map(hex);
-  for (let k = 0; k < 8; k++) {
-    const g = new GB(), sk = C.skin[k % 4];
-    g.bx(0, .85, 0, .3, .62, .42, shirts[k], 19); g.bx(0, 1.48, 0, .22, .24, .22, sk, 19); g.bx(0, 1.62, 0, .24, .08, .24, hex(['#1b1b1b', '#5a3a1a', '#d6b36a', '#222'][k % 4]), 19);
-    for (const z of [.27, -.27]) g.bx(0, .82, z, .12, .56, .12, shirts[k], 19);
-    out.push({ body: g.build() });
-  }
-  const lg = new GB(); lg.bx(0, -.85, 0, .14, .85, .16, hex('#2c3e50'), 19); lg.bx(.05, -.9, 0, .22, .08, .16, hex('#111'), 17);
-  return { bodies: out, leg: lg.build() };
-}
 
 // first-person handlebars + phone
 function fpMesh(jacket) {

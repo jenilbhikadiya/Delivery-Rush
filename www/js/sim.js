@@ -105,14 +105,14 @@ function updCars(dt) {
     const ax = pl.x - cx, az = pl.z - cz, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx);
     const reach = c.L / 2 + 6;
     if (G.mode === 'city' && ah > 0 && ah < reach + 5 && lt < 2.6) { tv = ah < reach ? 0 : 2; if (ah < reach && Math.abs(pl.v) < 1 && (c.honk -= dt) < 0) { c.honk = 4 + rnd() * 5; Audio2.horn(cx, cz); } }
-    tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz));
+    tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz), pedBlocks(c, cx, cz, fx, fz));
     for (const w of wrecks) { const bx = w.wx - cx, bz = w.wz - cz; const bh = bx * fx + bz * fz, bl = Math.abs(-bx * fz + bz * fx); if (bh > 0 && bh < c.L / 2 + w.L / 2 + 7 && bl < 2.8) { tv = 0; if ((c.honk -= dt) < 0 && bh < c.L + 6) { c.honk = 5 + rnd() * 6; Audio2.horn(cx, cz); } } }
     for (const o of cars) { if (o === c || o.wreck || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
     // traffic lights: stop before the next intersection on red/amber
     const ni = c.dir > 0 ? Math.ceil((c.s + c.L / 2 + .1) / S) * S : Math.floor((c.s - c.L / 2 - .1) / S) * S;
     if (ni >= 0 && ni <= EXT) {
       const dist = (ni - c.s) * c.dir - c.L / 2; const st = sigState(c.ax);
-      if (st !== 'g' && dist > H + .5 && dist < H + 22) tv = Math.min(tv, Math.max(0, (dist - H - 1.2) * .7));
+      if (st !== 'g' && dist > H + 2.6 && dist < H + 24) tv = Math.min(tv, Math.max(0, (dist - H - 3.6) * .7));
     }
     const pv = c.v;
     c.v += clamp(tv - c.v, -12 * dt, 3 * dt); c.s += c.v * c.dir * dt;
@@ -150,31 +150,7 @@ function crashFx(x, z, k) {
   for (let i = 0; i < 12 * k; i++) emit(x, .9, z, [(rnd() - .5) * 5, 1 + rnd() * 3, (rnd() - .5) * 5], .05, [.6, .8, 1, .9], 1.2, 0, 0, 9, 1); // glass
 }
 
-// ---------------- pedestrians ----------------
-const peds = [];
-function spawnPeds(n) {
-  peds.length = 0;
-  const bl = CITY.blocks; if (!bl.length) return;
-  for (let i = 0; i < n; i++) {
-    const b = bl[(rnd() * bl.length) | 0];
-    const inset = 1.4 + rnd() * .8;
-    const x0 = b.x0 + inset, z0 = b.z0 + inset, x1 = b.x1 - inset, z1 = b.z1 - inset;
-    const per = 2 * ((x1 - x0) + (z1 - z0));
-    peds.push({ b: [x0, z0, x1, z1], per, s: rnd() * per, v: (1.1 + rnd() * .6) * (rnd() < .5 ? 1 : -1), k: (rnd() * 8) | 0, ph: rnd() * 6, x: 0, z: 0, h: 0, stop: 0 });
-  }
-}
-function pedPos(p) {
-  const [x0, z0, x1, z1] = p.b, w = x1 - x0, d = z1 - z0; let s = ((p.s % p.per) + p.per) % p.per;
-  if (s < w) return [x0 + s, z0, 0]; s -= w; if (s < d) return [x1, z0 + s, Math.PI / 2]; s -= d; if (s < w) return [x1 - s, z1, Math.PI]; s -= w; return [x0, z1 - s, -Math.PI / 2];
-}
-function updPeds(dt) {
-  for (const p of peds) {
-    if (p.stop > 0) { p.stop -= dt; continue; }
-    p.s += p.v * dt; p.ph += Math.abs(p.v) * dt * 4.2;
-    const [x, z, h] = pedPos(p); p.x = x; p.z = z; p.h = p.v > 0 ? h : h + Math.PI;
-    if (rnd() < dt * .02) p.stop = 1 + rnd() * 4;
-  }
-}
+// pedestrians, staff, diners, customers and the rider live in humans.js
 
 // ---------------- player ----------------
 const pl = { x: 16, z: 37.5, y: 0, h: 0, v: 0, steer: 0, lean: 0, odo: 0, thr: 0, brk: 0, boost: 1, boosting: 0, pitch: 0, roll: 0, vy: 0, hurt: 0, shake: 0, crashCd: 0, fallen: 0 };
