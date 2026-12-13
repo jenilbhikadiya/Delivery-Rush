@@ -16,8 +16,9 @@ Quality tiers (Low/Medium/High/Ultra) plus dynamic resolution keep it smooth on 
 | `core.js` | Math, WebGL 2 context, shader/FBO helpers, save storage |
 | `shaders.js` | All GLSL: PBR world shader, sky, rain, particles, bloom, SSAO, composite |
 | `world.js` | Geometry builder, city and vehicle definitions, procedural city generator, meshes |
-| `sim.js` | Time of day, weather, traffic, pedestrians, vehicle and flight physics, particles |
+| `sim.js` | Time of day, weather, traffic, vehicle and flight physics, particles |
 | `props.js` | Roadworks, parked cars, speed pads, coins, cows |
+| `humans.js` | Skinned human characters (13-bone skeleton, GPU skinning, IK rider), pedestrians, restaurant staff, diners, customers |
 | `render.js` | Render passes, quality tiers, dynamic resolution, camera |
 | `audio.js` | Synthesized engine, rain, thunder, horns and UI sounds |
 | `game.js` | Career, orders, contracts, garage, world map, HUD, input, main loop, `?demo=1` |

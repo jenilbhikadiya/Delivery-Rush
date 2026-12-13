@@ -54,10 +54,13 @@ vec3 applyFog(vec3 col, vec3 p, vec3 eye){
 
 // --------------------------------------------------------------------------
 const WORLD_VS = `
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aM;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in float aM; layout(location=4) in vec3 aBW;
 uniform mat4 uVP,uM,uL;
+uniform mat4 uBones[13]; uniform float uSkin;
 out vec3 vW,vN,vC; out float vM; out vec4 vL;
-void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=pow(max(aC,vec3(0.)),vec3(2.2));vM=aM;vL=uL*w;gl_Position=uVP*w;}`;
+void main(){vec4 p=vec4(aP,1.);vec3 n=aN;
+if(uSkin>.5){mat4 S=uBones[int(aBW.x+.5)]*aBW.z+uBones[int(aBW.y+.5)]*(1.-aBW.z);p=S*p;n=mat3(S)*n;}
+vec4 w=uM*p;vW=w.xyz;vN=mat3(uM)*n;vC=pow(max(aC,vec3(0.)),vec3(2.2));vM=aM;vL=uL*w;gl_Position=uVP*w;}`;
 
 const WORLD_FS = GLSL_COMMON + `
 in vec3 vW,vN,vC; in float vM; in vec4 vL;
@@ -133,7 +136,7 @@ vec3 streetLamps(vec3 p,vec3 N,vec3 V,vec3 alb,float rough,vec3 F0){
 void main(){
   vec3 N=normalize(vN);
   int m=int(vM+.5);
-  vec3 alb=vC*uTint; float rough=.85, metal=0., ao=1., refl=0.; vec3 emis=vec3(0.);
+  vec3 alb=vC*uTint; float rough=.85, metal=0., ao=1., refl=0., sss=0., sheen=0.; vec3 emis=vec3(0.);
   vec3 V=normalize(uEye-vW);
   float wetK=0.;
   if(uReflPass>.5&&vW.y<.22)discard;
@@ -209,10 +212,11 @@ void main(){
       float acr=m==2?vW.z:vW.x; float alo=m==2?vW.x:vW.z; float d=abs(acr-floor(acr/40.+.5)*40.);
       if(d<.13&&fract(alo/5.)<.55) {alb=vec3(.85,.62,.12);rough=.5;}
       if(abs(d-5.3)<.1) {alb=vec3(.72);rough=.5;}
+      float lo=abs(alo-floor(alo/40.+.5)*40.);
+      if(lo>6.7&&lo<8.9&&d<5.6&&fract(acr/1.1)<.5){alb=vec3(.78);rough=.55;}
+      if(lo>9.25&&lo<9.6&&d<5.6&&(acr-floor(acr/40.+.5)*40.)*(alo-floor(alo/40.+.5)*40.)*(m==2?1.:-1.)>0.){alb=vec3(.8);rough=.5;}
       float tyre=smoothstep(.7,0.,abs(d-2.9))*.25+smoothstep(.6,0.,abs(d-1.6))*.15; alb*=1.-tyre*.5;
     } else {
-      vec2 l=vW.xz-floor(vW.xz/40.+.5)*40.;
-      if((abs(l.x)>3.6&&abs(l.x)<5.6&&abs(l.y)<4.4&&fract(l.y/1.1)<.5)||(abs(l.y)>3.6&&abs(l.y)<5.6&&abs(l.x)<4.4&&fract(l.x/1.1)<.5)){alb=vec3(.75);rough=.55;}
     }
     float pud=smoothstep(.48,.68,fbm(vW.xz*.07+5.));
     wetK=uWet*(.4+.6*pud);
@@ -247,6 +251,12 @@ void main(){
   } else if(m==18){ float n=hash12(floor(vW.xz*6.));alb=vC*(.85+.25*n);rough=.95;
   } else if(m==19){ // skin / cloth
     rough=.7;
+  } else if(m==23){ // human skin: soft subsurface wrap + oily sheen
+    rough=.48; sss=1.; wetK=uWet*.15;
+  } else if(m==24){ // fabric: fine weave + rim sheen
+    rough=.9; sheen=1.; float wv=hash12(floor(vW.xz*180.+vW.y*150.)); alb*=.93+.09*wv; wetK=uWet*.25;
+  } else if(m==25){ // hair: strand streaks, soft highlight
+    rough=.36; alb*=.75+.5*vnoise(vec2(vW.y*220.,(vW.x+vW.z)*14.)); sheen=.4;
   }
   // wetness
   if(wetK>0.){
@@ -267,6 +277,8 @@ void main(){
   // hemisphere ambient with vertex-baked AO
   vec3 amb=mix(uGndAmb,uSkyAmb,N.y*.5+.5);
   col+=diffA*amb;
+  if(sss>0.){ float wr=max(0.,(dot(N,uKeyDir)+.55)/1.55)-ndl; col+=alb*vec3(1.,.38,.26)*max(wr,0.)*uKeyCol*.32*mix(.35,1.,sh); }
+  if(sheen>0.){ float fr=pow(1.-max(dot(N,V),0.),4.); col+=alb*fr*(amb*.9+uKeyCol*sh*.12)*sheen; }
   // environment reflection
   float nv=max(dot(N,V),0.);
   vec3 Fe=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
@@ -299,7 +311,8 @@ void main(){
   o=vec4(min(col,vec3(500.))*uHdr,uAlpha);
 }`;
 
-const SHADOW_VS = `layout(location=0) in vec3 aP; uniform mat4 uL,uM; void main(){gl_Position=uL*uM*vec4(aP,1.);}`;
+const SHADOW_VS = `layout(location=0) in vec3 aP; layout(location=4) in vec3 aBW; uniform mat4 uL,uM; uniform mat4 uBones[13]; uniform float uSkin;
+void main(){vec4 p=vec4(aP,1.);if(uSkin>.5)p=(uBones[int(aBW.x+.5)]*aBW.z+uBones[int(aBW.y+.5)]*(1.-aBW.z))*p;gl_Position=uL*uM*p;}`;
 const SHADOW_FS = `precision mediump float; out vec4 o; void main(){o=vec4(1.);}`;
 
 const SKY_VS = `layout(location=0) in vec2 aQ; out vec2 vQ; void main(){vQ=aQ;gl_Position=vec4(aQ,.99999,1.);}`;

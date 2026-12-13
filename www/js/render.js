@@ -4,14 +4,14 @@
 // bloom, tone-mapped composite. Quality tiers + dynamic resolution.
 // ============================================================================
 const QUALITY = [
-  { name: 'Low', scale: .62, dprCap: 1.5, sm: 1024, msaa: 0, bloom: 3, ssao: 0, refl: 0, rain: 1200, peds: 10, lights: 4, density: .5, q: 0, blur: 0, dist: 260 },
-  { name: 'Medium', scale: .8, dprCap: 2, sm: 2048, msaa: 2, bloom: 4, ssao: 0, refl: 0, rain: 2600, peds: 18, lights: 6, density: .65, q: 1, blur: 1, dist: 360 },
-  { name: 'High', scale: .92, dprCap: 2, sm: 2048, msaa: 4, bloom: 5, ssao: 1, refl: 1, rain: 4500, peds: 30, lights: 10, density: .78, q: 2, blur: 1, dist: 480 },
-  { name: 'Ultra', scale: 1, dprCap: 2, sm: (IS_MOBILE ? 2048 : 4096), msaa: 4, bloom: 6, ssao: 1, refl: 1, rain: 7000, peds: 44, lights: 16, density: .85, q: 3, blur: 1, dist: 650 },
+  { name: 'Low', scale: .62, dprCap: 1.5, sm: 1024, msaa: 0, bloom: 3, ssao: 0, refl: 0, rain: 1200, peds: 14, lights: 4, density: .5, q: 0, blur: 0, dist: 260 },
+  { name: 'Medium', scale: .8, dprCap: 2, sm: 2048, msaa: 2, bloom: 4, ssao: 0, refl: 0, rain: 2600, peds: 22, lights: 6, density: .65, q: 1, blur: 1, dist: 360 },
+  { name: 'High', scale: .92, dprCap: 2, sm: 2048, msaa: 4, bloom: 5, ssao: 1, refl: 1, rain: 4500, peds: 34, lights: 10, density: .78, q: 2, blur: 1, dist: 480 },
+  { name: 'Ultra', scale: 1, dprCap: 2, sm: (IS_MOBILE ? 2048 : 4096), msaa: 4, bloom: 6, ssao: 1, refl: 1, rain: 7000, peds: 48, lights: 16, density: .85, q: 3, blur: 1, dist: 650 },
 ];
 const MAXL = 16;
 const R = { q: null, qi: 2, auto: true, scale: 1, W: 0, H: 0, rw: 0, rh: 0, progs: null, t: {}, ft: 1 / 60, frames: 0, lastAdj: 0, fps: 60 };
-let MESH = null, PEDM = null, FPM = null, PLAYER_MESH = {}, RUNWAY = null, OCEAN = null;
+let MESH = null, FPM = null, PLAYER_MESH = {}, RUNWAY = null, OCEAN = null;
 
 function buildPrograms() {
   const q = R.q;
@@ -116,7 +116,7 @@ function initRenderResources() {
   const c = document.createElement('canvas'); c.width = 240; c.height = 432; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
   for (const [p, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, v);
   phoneT = { c, x: c.getContext('2d'), t, up() { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); } };
-  MESH = simpleMeshes(); PEDM = pedMeshes(); buildTrafficMeshes();
+  MESH = simpleMeshes(); initHumans(); buildTrafficMeshes();
   const rg = new GB(); rg.bx(0, -.05, 0, 700, .1, 50, hex('#34363b'), 2); for (let k = -30; k <= 30; k++) { rg.bx(k * 11, 0, 24, .5, .3, .5, [2, 1.6, .6], 8); rg.bx(k * 11, 0, -24, .5, .3, .5, [2, 1.6, .6], 8); }
   rg.bx(-360, 0, 0, 6, .4, 46, [.3, 2, .4], 8); RUNWAY = rg.build();
   const og = new GB(); og.bx(0, -.3, 0, 40000, .3, 40000, hex('#1d4c63'), 12); OCEAN = og.build();
@@ -131,6 +131,7 @@ function rebuildPlayerMesh() {
     else PLAYER_MESH[v.id] = planeMesh(paint);
   }
   if (FPM) freeMesh(FPM); FPM = fpMesh(jacket);
+  buildRider(jacket);
 }
 
 // ---------------- camera ----------------
@@ -168,6 +169,7 @@ function computeCamera(dt) {
     eye = [lerp(eye[0], aE[0], kk), lerp(eye[1], aE[1], ky), lerp(eye[2], aE[2], kk)]; tgt = V.lerp(tgt, aT, kk); roll = lerp(roll, 0, kk); fov = lerp(fov, .95, kk);
   }
   CAM.eye = eye; CAM.tgt = tgt; CAM.roll = roll; CAM.fov = fov;
+  if (window.CAMO) { CAM.eye = CAMO.eye; CAM.tgt = CAMO.tgt; CAM.roll = 0; CAM.fov = CAMO.fov || .9; } // debug/test camera
 }
 
 // ---------------- draw helpers ----------------
@@ -206,18 +208,10 @@ function sceneDraw(planes, pass, eye) {
     drawM(c.m, carMatrix(c));
   }
   if (isMain) gl.uniform1f(u.uBrake, pl.brk > .3 ? 1 : 0);
-  // pedestrians
-  if (pass !== 'shadow' || R.qi >= 2) for (const p of peds) {
-    if (Math.hypot(p.x - eye[0], p.z - eye[2]) > (pass === 'shadow' ? 60 : 110)) continue;
-    if (planes && !aabbVisible(planes, [p.x - 1, 0, p.z - 1], [p.x + 1, 2, p.z + 1])) continue;
-    const base = M4.mul(M4.T(p.x, 0, p.z), M4.RY(-p.h)); const sw = p.stop > 0 ? 0 : Math.sin(p.ph) * .5;
-    drawM(PEDM.bodies[p.k].body, base);
-    drawM(PEDM.leg, M4.chain(base, M4.T(0, .85, .09), M4.RZ(sw)));
-    drawM(PEDM.leg, M4.chain(base, M4.T(0, .85, -.09), M4.RZ(-sw)));
-  }
   drawProps(pass, eye, planes);
-  const fpVis = pass === 'main' && sstep(G.camTP) < .12 && CAM.aer < .05;
+  const fpVis = pass === 'main' && sstep(G.camTP) < .12 && CAM.aer < .05 && !window.CAMO;
   if (!fpVis || pass === 'shadow') drawM(PLAYER_MESH[G.veh], playerMatrix());
+  drawHumans(pass, eye, planes);
   // parked plane at the airport
   if (CITY.airport && G.owned.includes('plane')) drawM(PLAYER_MESH.plane, M4.chain(M4.T(EXT / 2 + 40, 2.2, -102), M4.RY(.2)));
 }
@@ -368,7 +362,7 @@ function render(dt) {
   }
   gl.disable(gl.BLEND); gl.depthMask(true);
   // first-person view model
-  const fpVis = G.mode === 'city' && VEH(G.veh).kind === 'two' && sstep(G.camTP) < .12 && CAM.aer < .05;
+  const fpVis = G.mode === 'city' && VEH(G.veh).kind === 'two' && sstep(G.camTP) < .12 && CAM.aer < .05 && !window.CAMO;
   if (fpVis) {
     gl.clear(gl.DEPTH_BUFFER_BIT); u = worldUniforms(VP, LVP, CAM.eye, false); gl.uniform1f(u.uShadowK, 0);
     const sv = pl.steer * .32;
