@@ -183,6 +183,7 @@ function autopilot() {
     let tv = top; if (last) tv = Math.min(top, Math.max(0, (d - 1.2) * 1.1)); else if (d < 24) tv = lerp(7.5, top, (d - 5) / 19); if (Math.abs(err) > .5) tv = Math.min(tv, 6);
     const fx = Math.cos(pl.h), fz = Math.sin(pl.h);
     for (const c of cars) { const [cx, cz] = carPos(c); const ax = cx - pl.x, az = cz - pl.z, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx); if (ah > 0 && ah < 12 + c.L / 2 && lt < 2.4) tv = Math.min(tv, ah < 7 + c.L / 2 ? 0 : c.v * .9); }
+    const pr = PEDS.onRoad; for (let i = 0; i < pr.length; i += 2) { const ax = pr[i] - pl.x, az = pr[i + 1] - pl.z, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx); if (ah > 0 && ah < 14 && lt < 1.8) tv = Math.min(tv, ah < 5 ? 0 : (ah - 5) * .8); }
     if (pl.v < tv - .3) thr = 1; else if (pl.v > tv + .5) brk = clamp((pl.v - tv) / 3, 0, 1);
   } else brk = 1;
   return { thr, brk, st, boost: 0 };
@@ -200,7 +201,7 @@ function updPlayer(dt) {
   const top = vs.top * (1 + .35 * pl.boosting) * (G.order && G.order.kg > vs.maxKg * .5 ? .9 : 1);
   const acc = vs.acc * (1 + .6 * pl.boosting);
   if (inp.brk && pl.v <= .05 && !G.auto) pl.v -= 3 * dt * inp.brk;
-  else pl.v += (inp.thr * acc * (1 - Math.max(0, pl.v) / (top * 1.08)) * 1.25 - inp.brk * vs.brake * Math.sign(pl.v) - pl.v * .04) * dt;
+  else { const v0 = pl.v; pl.v += (inp.thr * acc * (1 - Math.max(0, pl.v) / (top * 1.08)) * 1.25 - inp.brk * vs.brake * Math.sign(pl.v) - pl.v * .04) * dt; if (inp.brk && !inp.thr && v0 * pl.v < 0) pl.v = 0; }
   if (!inp.thr && !inp.brk) pl.v *= 1 - .3 * dt;
   pl.v = clamp(pl.v, -3, top);
   if (Math.abs(pl.v) < .03 && !inp.thr) pl.v = 0;

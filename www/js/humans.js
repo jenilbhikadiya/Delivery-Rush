@@ -585,7 +585,7 @@ function updPed(p, dt) {
       if (sn !== s0) { // reached a corner: maybe cross the street
         const dd = PEDS.seg[s0], d = [dd[0] * p.dir, dd[1] * p.dir];
         const q = pedPos(p);
-        if (rnd() < .45 && G.mode !== 'flight') {
+        if (rnd() < .35 && G.mode !== "flight") {
           const cx = d[0] > 0 ? p.b[2] : d[0] < 0 ? p.b[0] : q[0], cz = d[1] > 0 ? p.b[3] : d[1] < 0 ? p.b[1] : q[1];
           const span = 2 * (RW / 2 + p.inset), Dx = cx + d[0] * span, Dz = cz + d[1] * span; const nb = blockAt(Dx - d[0] * p.inset, Dz - d[1] * p.inset);
           if (nb && nb !== p.blk) { p.st = 'wait'; p.t = 0; p.cross = { x0: cx, z0: cz, x1: Dx, z1: Dz, d, ax: d[0] !== 0 ? 'z' : 'x', nb }; p.s -= p.sp * p.dir * dt; H.h = Math.atan2(d[1], d[0]); }
@@ -648,7 +648,8 @@ function spawnNPCs() {
 }
 function walkTo(Hh, x, z, sp, dt) {
   const dx = x - Hh.x, dz = z - Hh.z, d = Math.hypot(dx, dz);
-  if (d < .12) { Hh.mv = 0; return true; }
+  if (d < (Hh.arr ? .7 : .12)) { Hh.mv = 0; Hh.arr = 1; return true; }
+  Hh.arr = 0;
   const v = Math.min(sp, d * 3); Hh.x += dx / d * v * dt; Hh.z += dz / d * v * dt; Hh.h = Math.atan2(dz, dx); Hh.mv = v; return false;
 }
 function spotNormal(t) { // which side of the road the building is on (spots/targets sit on the road centre line)
