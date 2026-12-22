@@ -160,7 +160,7 @@ const pl = { x: 16, z: 37.5, y: 0, h: 0, v: 0, steer: 0, lean: 0, odo: 0, thr: 0
 function vehStats() {
   const v = VEH(G.veh), u = G.upg[G.veh] || {};
   const dm = Math.max(0, ((G.dmg && G.dmg[G.veh]) || 0) - 50) / 200;
-  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)) * (1 - dm), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
+  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)) * (1 - dm), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)) * (G.settings.sens || 1), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
 }
 function walkable(x, z) {
   const dx = Math.abs(x - Math.round(x / S) * S), dz = Math.abs(z - Math.round(z / S) * S);
@@ -271,7 +271,7 @@ function crash(k, what, cx, cz) {
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
   if (!pl.rental && !FOOT.on) G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
-  if (navigator.vibrate) try { navigator.vibrate(40 + k * 120); } catch (e) { }
+  buzz(40 + k * 120);
 }
 
 // ---------------- plane / flight ----------------

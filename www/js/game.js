@@ -18,19 +18,20 @@ const TIERCOST = { cycle: .3, scooter: .6, moto: 1, van: 1.8, truck: 3, plane: 4
 const G = {
   t: 0, mode: 'menu', state: 'idle', cash: 500, xp: 0, rank: 1, orders: 0, ratingSum: 0, ratingN: 0, veh: 'scooter', owned: ['cycle', 'scooter'], upg: {}, dmg: {},
   city: 'chaipur', visited: ['chaipur'], contracts: [], ach: [], stats: { deliveries: 0, dist: 0, crashes: 0, earned: 0, perfect: 0, night: 0, rain: 0, air: 0, play: 0, bestStreak: 0 },
-  streak: 0, settings: { quality: 'auto', sound: 1, time: 'auto', weather: 'auto', cam: 0, bright: 1 }, paint: '#2d3e50', jacket: '#1f9d55',
+  streak: 0, settings: { quality: 'auto', sound: 1, time: 'auto', weather: 'auto', cam: 0, bright: 1, steer: 'buttons', sens: 1, haptic: 1 }, tut: 0, paint: '#2d3e50', jacket: '#1f9d55',
   timer: 0, route: [], wp: 0, target: null, dwell: 0, toastT: -9, offerT: -9, order: null, offer: null, camTP: 0, camTPgoal: 0, auto: DEMO, legStart: 0, nextOffer: 0, events: [], cashShown: null,
   xpGain(n) { this.xp += n; while (this.xp >= xpNeed(this.rank)) { this.xp -= xpNeed(this.rank); this.rank++; onRankUp(); } }
 };
 const ev = n => G.events.push({ t: +G.t.toFixed(3), n });
 function save() {
   if (DEMO || G.wiped) return;
-  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, dmg: G.dmg, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : (G.myVeh || G.veh), owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
+  Store.save({ cash: G.cash, xp: G.xp, rank: G.rank, orders: G.orders, ratingSum: G.ratingSum, ratingN: G.ratingN, dmg: G.dmg, veh: G.veh === 'plane' ? (G.prevVeh || 'scooter') : (G.myVeh || G.veh), owned: G.owned, upg: G.upg, city: G.city, visited: G.visited, contracts: G.contracts, ach: G.ach, stats: G.stats, settings: G.settings, tut: G.tut, paint: G.paint, jacket: G.jacket, tod: W.tod, bestStreak: G.stats.bestStreak });
 }
 function loadSave() {
   const s = Store.load(); if (!s) return;
   for (const k of ['dmg', 'cash', 'xp', 'rank', 'orders', 'ratingSum', 'ratingN', 'veh', 'owned', 'upg', 'city', 'visited', 'contracts', 'ach', 'paint', 'jacket']) if (s[k] !== undefined) G[k] = s[k];
   Object.assign(G.stats, s.stats || {}); Object.assign(G.settings, s.settings || {}); if (Number.isFinite(s.tod)) W.tod = s.tod;
+  G.tut = s.tut === undefined ? (G.stats.deliveries > 0 ? 5 : 0) : +s.tut || 0;
   // never let a damaged or half-written save break the career
   const num = (k, d) => { if (!Number.isFinite(G[k]) || G[k] < 0) G[k] = d; };
   num('cash', 500); num('xp', 0); num('rank', 1); num('orders', 0); num('ratingSum', 0); num('ratingN', 0); G.rank = Math.max(1, Math.floor(G.rank)); G.cash = Math.round(G.cash);
@@ -89,7 +90,8 @@ function makeOffer() {
     const km = geoDist(def, to); o.pay = Math.round((2500 + km * 1.4) * rankMult()); o.xp = Math.round(300 + km * .05);
     o.pickT = Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) / 8 + 30; o.dropName = to.name + ' Airport'; o.km = km;
   } else {
-    const rest = pick(CITY.rests);
+    let rest = pick(CITY.rests);
+    if (G.tut < 5 && !DEMO) rest = CITY.rests.reduce((a, b) => Math.hypot(b.target[0] - pl.x, b.target[1] - pl.z) < Math.hypot(a.target[0] - pl.x, a.target[1] - pl.z) ? b : a); // first order: the closest restaurant
     o.rest = { name: rest.name, items: rest.items };
     o.kg = type === 'food' ? 1 + rnd() * 5 : type === 'parcel' ? 8 + ((rnd() * 15) | 0) : type === 'bulk' ? 60 + ((rnd() * 30) | 0) * 10 : 800 + ((rnd() * 25) | 0) * 100;
     o.kg = Math.min(o.kg, vs.maxKg); // a share car carries less than a van
@@ -97,7 +99,7 @@ function makeOffer() {
     if (type === 'bulk') o.rest = { name: rest.name + ' Catering', items: 'Catering order' };
     if (type === 'freight') o.rest = { name: def.name + ' Freight Depot', items: Math.ceil(o.kg / 500) + ' pallets' };
     o.from = type === 'freight' ? CITY.airport.pickup : rest.target;
-    const maxD = vs.maxDist || 1e9;
+    const maxD = G.tut < 5 && !DEMO ? 220 : vs.maxDist || 1e9;
     let to = null; for (let k = 0; k < 40; k++) { const s = pickSpot(80, o.from); const d = Math.abs(s[0] - o.from[0]) + Math.abs(s[1] - o.from[1]); if (d < maxD) { to = s; break; } }
     o.to = to || pickSpot(60, o.from);
     const d = Math.abs(o.to[0] - o.from[0]) + Math.abs(o.to[1] - o.from[1]); o.d = d;
@@ -114,7 +116,7 @@ function makeOffer() {
 function startOffer() {
   if (G.mode !== 'city') return;
   G.offer = makeOffer(); G.state = 'offer'; G.offerT = G.t; G.timer = 15; ev('offer'); Audio2.offer();
-  UI.showOffer(G.offer);
+  UI.showOffer(G.offer); buzz([20, 60, 20]);
 }
 // Players do not follow the planned waypoints exactly (the autopilot does), so keep the route starting from where they are.
 function reroute(dt) {
@@ -139,7 +141,9 @@ function arrive() {
 function updGame(dt) {
   if (G.mode !== 'city') return;
   G.stats.play += dt; G.stats.dist += Math.abs(pl.v) * dt;
-  if (G.state === 'offer') { G.timer -= dt; if (G.timer <= 0) { G.state = 'idle'; G.offer = null; G.nextOffer = G.t + 3; } }
+  if (G.state === 'offer') { if (G.tut >= 5 || DEMO) G.timer -= dt; // new players get all the time they need
+    if (G.timer <= 0) { G.state = 'idle'; G.offer = null; G.nextOffer = G.t + 3; }
+  }
   if (G.state === 'idle' && G.nextOffer && G.t > G.nextOffer) { G.nextOffer = 0; if (!DEMO || !G.offered) startOffer(); }
   if (G.state === 'pickup' || G.state === 'deliver') {
     reroute(dt);
@@ -157,7 +161,7 @@ function updGame(dt) {
           G.state = 'boarding'; fade(() => startFlight(G.order.to, G.order));
           return;
         }
-        G.state = 'deliver'; G.timer = G.order.time; setLeg(G.order.to); toast('ORDER PICKED UP<small>Deliver to ' + G.order.cust + '</small>'); ev('picked'); Audio2.ding();
+        G.state = 'deliver'; G.timer = G.order.time; setLeg(G.order.to); buzz(35); toast('ORDER PICKED UP<small>Deliver to ' + G.order.cust + '</small>'); ev('picked'); Audio2.ding();
       } else completeDelivery();
     }
   }
@@ -180,10 +184,15 @@ function completeDelivery() {
   G.stats.deliveries++; G.stats.earned += total; if (stars === 5) G.stats.perfect++; if (LIGHT.night > .5) G.stats.night++; if (W.rain > .3) G.stats.rain++;
   const xp = Math.round(o.xp * (stars / 5) * (1 + G.streak * .02)); G.xpGain(xp);
   G.lastTime = G.t - G.deliveryStart; G.doneAt = G.t; G.lastPay = total;
-  toast(`+${money(total)}<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · +${xp} XP${tip ? ' · tip ' + money(tip) : ''}${streakB ? ' · streak ×' + G.streak : ''}${door ? ' · doorstep' : ''}</small>`);
+  if (DEMO) toast(`+${money(total)}<small>${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} · +${xp} XP${tip ? ' · tip ' + money(tip) : ''}</small>`);
+  else {
+    RECEIPT.show({ stars, xp, total, lines: [[late > 0 ? 'Fare (late, 60%)' : 'Fare', pay], ['Tip', tip - door], ['Doorstep', door], ['Rain bonus', rainB], ['Night bonus', nightB], ['Streak ×' + G.streak, streakB]],
+      note: stars === 5 ? (G.streak >= 3 ? 'Perfect! Keep the streak going' : 'Perfect delivery!') : late > 0 ? 'Late. Try boost ⚡ on long straights' : 'Crashes shook up the order' });
+    COACH.delivered(); buzz([30, 40, 60]);
+  }
   ev('delivered'); Audio2.cash(); confetti(pl.x + Math.cos(pl.h) * 2, 1.5, pl.z + Math.sin(pl.h) * 2); G.stats.doorstep = (G.stats.doorstep || 0) + (door ? 1 : 0);
   contractProgress({ type: o.type, stars, total, veh: G.veh });
-  G.order = null; G.target = null; G.state = DEMO ? 'done' : 'idle'; G.nextOffer = G.t + 3;
+  G.order = null; G.target = null; G.state = DEMO ? 'done' : 'idle'; G.nextOffer = G.t + 4.4;
   checkAch(); save();
 }
 function completeAirCargo(o, rings) {
@@ -284,7 +293,9 @@ const UI = {
     $('btnCam').onclick = () => { G.camTPgoal ^= 1; G.settings.cam = G.camTPgoal; Audio2.click(); };
     $('btnMenu').onclick = () => this.togglePause();
     $('play').onclick = () => this.play();
-    $('mGarage').onclick = () => this.garage(); $('mMap').onclick = () => this.map(); $('mCareer').onclick = () => this.career(); $('mSettings').onclick = () => this.settings();
+    $('mGarage').onclick = () => this.garage(); $('mMap').onclick = () => this.map(); $('mCareer').onclick = () => this.career(); $('mSettings').onclick = () => this.settings(); $('mHelp').onclick = () => this.help();
+    $('mCancel').onclick = () => { const b = $('mCancel'); if (!b.dataset.k) { b.dataset.k = 1; b.textContent = 'Tap again to cancel (lowers rating)'; return; } this.togglePause(); cancelOrder(); };
+    bindGuide();
     $('panelClose').onclick = () => this.closePanel();
   },
   play() {
@@ -299,6 +310,7 @@ const UI = {
     if (G.mode === 'menu' && !this.paused) return;
     this.paused = !this.paused; releaseInput(); $('title').classList.toggle('hide', !this.paused); $('play').textContent = this.paused ? 'RESUME' : 'RIDE';
     $('tag').textContent = this.paused ? 'Paused' : 'A planet-wide delivery career';
+    $('mCancel').style.display = this.paused && canCancel() ? '' : 'none'; $('mCancel').textContent = 'Cancel order'; delete $('mCancel').dataset.k;
     if (!this.paused) this.closePanel();
   },
   // short message that stays visible above menus and panels
@@ -309,9 +321,9 @@ const UI = {
     const ty = { food: 'FOOD ORDER', parcel: 'PARCEL', bulk: 'BULK LOAD', freight: 'FREIGHT', air: 'AIR CARGO ✈' }[o.type];
     $('ofType').textContent = ty + (o.express ? ' · EXPRESS' : '') + (o.fragile ? ' · FRAGILE' : '');
     $('ofRest').textContent = o.rest.name; $('ofIco').textContent = o.type === 'air' ? '✈' : o.rest.name[0]; $('ofItems').textContent = o.rest.items; $('ofPay').textContent = money(o.pay);
-    const pk = Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) / 1000;
-    $('ofPick').textContent = 'Pickup ' + pk.toFixed(1) + ' km';
-    $('ofDrop').textContent = o.type === 'air' ? 'Flight ' + Math.round(o.km).toLocaleString() + ' km' : 'Drop ' + (o.d / 1000).toFixed(1) + ' km';
+    const km = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km', pk = o.type === 'air' ? 0 : Math.abs(o.from[0] - pl.x) + Math.abs(o.from[1] - pl.z);
+    $('ofPick').textContent = 'Pickup ' + km(o.type === 'air' ? Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) : pk);
+    $('ofDrop').textContent = o.type === 'air' ? 'Flight ' + Math.round(o.km).toLocaleString() + ' km' : 'Drop ' + km(o.d);
     $('ofKg').textContent = o.kg >= 1000 ? (o.kg / 1000).toFixed(1) + ' t' : o.kg.toFixed(o.kg < 10 ? 1 : 0) + ' kg';
   },
   flightStart() { toast('TAKE OFF<small>Fly through the rings to ' + FL.to.name + '</small>'); },
@@ -362,6 +374,7 @@ const UI = {
     this.openPanel('Career', h);
     $('resetSave').onclick = () => { if ($('resetSave').dataset.k) { G.wiped = 1; /* or the page-hide save would bring the career back */ try { localStorage.removeItem(Store.key); } catch (e) { } location.reload(); } else { $('resetSave').dataset.k = 1; $('resetSave').textContent = 'Tap again to erase everything'; } };
   },
+  help() { this.openPanel('How to play', helpHtml()); $('replayTut').onclick = () => { G.tut = 0; save(); this.closePanel(); this.snack('The guide starts with your next order.'); }; },
   // ---- settings ----
   settings() {
     const opt = (k, vals, labels) => `<div class="seg" data-k="${k}">` + vals.map((v, i) => `<button data-v="${v}" class="${String(G.settings[k]) === String(v) ? 'on' : ''}">${labels[i]}</button>`).join('') + '</div>';
@@ -370,6 +383,8 @@ const UI = {
     h += '<div class="sect">Weather</div>' + opt('weather', ['auto', 'clear', 'rain', 'storm'], ['Live', 'Clear', 'Rain', 'Storm']);
     h += '<div class="sect">Brightness</div>' + opt('bright', [.8, 1, 1.25], ['Dim', 'Normal', 'Bright']);
     h += '<div class="sect">Sound</div>' + opt('sound', [1, 0], ['On', 'Off']);
+    h += '<div class="sect">Steering</div>' + (TOUCH_UI ? opt('steer', ['buttons', 'slide'], ['Buttons ◀ ▶', 'Slider']) + '<div style="height:6px"></div>' : '') + opt('sens', [.75, 1, 1.3], ['Gentle', 'Normal', 'Quick']);
+    if (CAN_BUZZ && TOUCH_UI) h += '<div class="sect">Vibration</div>' + opt('haptic', [1, 0], ['On', 'Off']);
     h += `<div class="sect">Device</div><small class="cred">WebGL2 ${HDR ? 'HDR' : 'LDR'} · MSAA ${R.t.samples || 0}x · shadow ${R.t.smSize} · ${Math.round(R.fps)} fps</small>`;
     this.openPanel('Settings', h);
     $('panelBody').querySelectorAll('.seg button').forEach(b => b.onclick = () => {
@@ -424,7 +439,7 @@ function applySettings() {
   if (s.quality === 'auto') { R.auto = true; } else { R.auto = false; if (R.qi !== s.quality || R.scale !== QUALITY[s.quality].scale) { setQuality(s.quality); } }
   W.timeMode = s.time === 'auto' ? 'auto' : 'fixed'; if (s.time !== 'auto') W.tod = +s.time;
   W.mode = s.weather; if (s.weather !== 'auto') W.nextChange = 0;
-  Audio2.setOn(!!s.sound);
+  Audio2.setOn(!!s.sound); document.body.classList.toggle('slide', s.steer === 'slide');
 }
 
 // ---------------- HUD ----------------
@@ -462,10 +477,11 @@ function hud() {
   document.body.classList.toggle('flying', fl);
   setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: FOOT.on ? 'On foot · waiting for orders' : 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
   const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
-  setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? '▲ ' + Math.round(distLeft()) + ' m' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  guideHud();
   if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
   setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
-  setT('rating', rating().toFixed(1)); setT('orders', G.orders); setT('cityName', CITY.def.name + ' · ' + (FOOT.on ? 'On foot' : pl.rental ? RENT_NAME[G.veh] || VEH(G.veh).name : VEH(G.veh).name));
+  setT('rating', rating().toFixed(1)); setT('orders', G.orders + (G.orders === 1 ? ' order' : ' orders')); setT('cityName', CITY.def.name + ' · ' + (FOOT.on ? 'On foot' : pl.rental ? RENT_NAME[G.veh] || VEH(G.veh).name : VEH(G.veh).name));
   const oy = st === 'offer' ? 1 - sstep((G.t - G.offerT) / .35) : 1; $('offer').style.transform = `translateY(calc(${(oy * 100).toFixed(1)}% + ${(oy * 220).toFixed(0)}px))`;
   setT('ofTime', Math.ceil(G.timer) + 's'); $('ofBar').style.width = (st === 'offer' ? G.timer / 15 * 100 : 0) + '%';
   const ta = G.t - G.toastT; $('toast').style.opacity = ta < 2.6 ? Math.min(1, ta * 6) * (1 - sstep((ta - 2.1) / .5)) : 0; $('toast').style.transform = `scale(${ta < 2.6 ? 1 + .25 * Math.max(0, 1 - ta * 5) : 1})`;
@@ -474,8 +490,9 @@ function hud() {
   if (fl) { setT('alt', Math.round(pl.y) + ' m'); }
   for (const [id, on] of [['bG', pl.thr > .5], ['bB', pl.brk > .3], ['bL', pl.steer < -.3], ['bR', pl.steer > .3], ['bN', pl.boosting > .3]]) $(id).classList.toggle('on', !!on);
   if (fl) { setT('bG', '▲'); setT('bB', '▼'); } else { setT('bG', 'GAS'); setT('bB', 'BRAKE'); }
-  const ctr = G.contracts.map(c => `${c.label} <b>${c.k === 'earn' ? Math.round(c.p / c.n * 100) + '%' : c.p + '/' + c.n}</b>`).join('<br>');
-  if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; }
+  // show the contract closest to done; the full list is in Career
+  const top = G.contracts.reduce((a, c) => !a || c.p / c.n > a.p / a.n ? c : a, null), ctr = top && G.tut >= 5 ? `<small>CONTRACT</small>${top.label} <b>${top.k === 'earn' ? Math.floor(top.p / top.n * 100) + '%' : top.p + '/' + top.n}</b><div class="xp"><i style="width:${Math.min(100, top.p / top.n * 100).toFixed(0)}%"></i></div>` : '';
+  if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; $('ctr').style.display = ctr ? '' : 'none'; }
   if (!fl) { mini.clearRect(0, 0, 192, 192); drawMap(mini, 96, 96, 94, .55, true); }
   if ((phoneTick++) % 3 === 0 && !fl && G.camTP < .5) drawPhone(); // the handlebar phone is only visible in first person
   if (!fl) footHud();
@@ -530,7 +547,7 @@ window.advance = dt => { step(dt); return !!window.demoDone; }; window.G = G;
 function boot() {
   loadSave(); ensureContracts();
   // demo / debug URL overrides
-  if (DEMO) { G.cash = 1240; G.orders = 12; G.rank = 7; G.owned = VEHICLES.map(v => v.id); }
+  if (DEMO) { G.tut = 5; G.cash = 1240; G.orders = 12; G.rank = 7; G.owned = VEHICLES.map(v => v.id); }
   if (QS.get('city')) G.city = QS.get('city');
   if (QS.get('veh') && VEH(QS.get('veh'))) { G.veh = QS.get('veh'); if (!G.owned.includes(G.veh)) G.owned.push(G.veh); }
   if (QS.get('time')) { const tm = { dawn: 6.5, noon: 12, sunset: 18.2, night: 22 }[QS.get('time')] ?? +QS.get('time'); W.tod = tm; W.timeMode = 'fixed'; }
