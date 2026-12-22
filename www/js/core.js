@@ -86,6 +86,9 @@ if (!gl) {
 }
 const EXT_CBF = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
 gl.getExtension('OES_texture_float_linear');
+// Mobile systems may drop the GPU context while the app is in the background. Save, then start again cleanly.
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); window.GL_LOST = true; if (typeof save === 'function') save(); });
+cv.addEventListener('webglcontextrestored', () => location.reload());
 const HDR = !!EXT_CBF;
 const HDR_FMT = HDR ? { i: gl.RGBA16F, f: gl.RGBA, t: gl.HALF_FLOAT } : { i: gl.RGBA8, f: gl.RGBA, t: gl.UNSIGNED_BYTE };
 const HDR_SCALE = HDR ? 1 : 0.125; // store scaled colour in LDR fallback to keep some range

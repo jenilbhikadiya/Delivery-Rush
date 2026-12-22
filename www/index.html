@@ -79,6 +79,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fps{position:absolute;bottom:calc(4px + var(--sb));left:50%;transform:translateX(-50%);font:600 10px monospace;opacity:.7}
 #tap{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #fff;opacity:0}
 #title,#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.45))}
+body.paused #hud{visibility:hidden}
 #title.hide,.hide{opacity:0;pointer-events:none!important;visibility:hidden}
 #end{opacity:0;pointer-events:none}
 #title h1,#end h1{font:900 68px Inter,"Arial Black",sans-serif;line-height:.92;letter-spacing:1px;text-shadow:0 6px 24px rgba(0,0,0,.55);font-style:italic}
@@ -113,6 +114,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 .cred{color:#7a8396;font:500 11px Inter;line-height:1.5}
 #globe{width:100%;aspect-ratio:1;display:block;touch-action:none}
 .cityinfo{background:#1b1f29;border-radius:12px;padding:12px;font:600 13px Inter;line-height:1.6;color:#cfd6e4}.cityinfo b{color:#fff;font-size:16px}
+#snack{position:fixed;left:50%;bottom:calc(36px + var(--sb));transform:translate(-50%,20px);max-width:86vw;padding:11px 18px;border-radius:22px;background:#fff;color:#111;font:700 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:28;text-align:center}#snack.show{opacity:1;transform:translate(-50%,0)}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px Inter;letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
@@ -186,6 +188,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="stats"><div><b id="eCash">₹0</b>earned</div><div><b id="eTime">0:00</b>delivery time</div><div><b>12</b>cities</div></div>
   <div class="tags"><span>WebGL2 HDR engine</span><span>Soft shadows</span><span>Wet reflections</span><span>Day / night</span><span>6 vehicles</span><span>Endless career</span></div></div>
 <div id="panel" class="hide"><div class="ph"><span id="panelTitle"></span><button id="panelClose">✕</button></div><div id="panelBody" class="scroll"></div></div>
+<div id="snack" role="status"></div>
 <div id="fade"></div>
 <div id="loading">LOADING CITY…</div>
 <script src="js/core.js"></script>

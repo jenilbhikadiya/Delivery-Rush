@@ -338,7 +338,9 @@ function render(dt) {
     const ap = CITY.airport; gl.uniform4f(qu.uUV, 0, 0, 1, .2);
     gl.uniformMatrix4fv(qu.uM, false, M4.chain(M4.T(ap.signPos[0], ap.signPos[1], ap.signPos[2]), M4.S(40, 5, 1))); gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
-  // markers / hoops (additive)
+  // markers / hoops (additive). The sign atlas is still bound to unit 0, where the world shader expects the
+  // shadow map; without this rebind the browser rejects every marker and signal draw (texture/sampler mismatch).
+  gl.bindTexture(gl.TEXTURE_2D, R.t.smTex);
   u = use(R.progs.world);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false);
   const pulse = .5 + .5 * Math.sin(G.t * 5);
