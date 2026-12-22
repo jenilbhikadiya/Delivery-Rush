@@ -13,6 +13,8 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <!-- Shows beside the display cutout on older WebViews, so keep it as dark as the game. -->
+        <item name="android:windowBackground">@android:color/black</item>
     </style>
 
 

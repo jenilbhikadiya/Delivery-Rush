@@ -268,11 +268,13 @@ function checkAch() { for (const [id, name, f] of ACH) if (!G.ach.includes(id) &
 // ---------------- input ----------------
 const keys = {};
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') { UI.togglePause(); return; }
+  if (!e.key || UI.paused || G.mode === 'menu') return; // menus are open: do not ride or answer orders behind them
   keys[e.key] = 1; if (e.key === 'c' || e.key === 'C') G.camTPgoal ^= 1; if (e.key === ' ' || e.key === 'Enter') accept(); if (e.key === 'x' || e.key === 'X') skipOffer();
-  if (e.key === 'h' || e.key === 'H') Audio2.playerHorn(); if (e.key === 'Escape') UI.togglePause();
+  if (e.key === 'h' || e.key === 'H') Audio2.playerHorn();
   if (e.key === 'F3') UI.fps = !UI.fps;
 });
-addEventListener('keyup', e => { keys[e.key] = 0; keys[e.key.toLowerCase()] = 0; keys[e.key.toUpperCase()] = 0; });
+addEventListener('keyup', e => { if (!e.key) return; keys[e.key] = 0; keys[e.key.toLowerCase()] = 0; keys[e.key.toUpperCase()] = 0; });
 // losing focus swallows key-up and touch-end events: let go of everything so the bike does not drive off alone
 function releaseInput() { for (const k in keys) keys[k] = 0; for (const k in touch) touch[k] = k === 'steer' ? null : 0; if (JOY.id !== null) { JOY.id = null; JOY.x = JOY.y = 0; $('joyK').style.transform = ''; } }
 addEventListener('blur', releaseInput);

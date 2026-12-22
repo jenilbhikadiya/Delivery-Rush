@@ -6,6 +6,8 @@ shot() { adb exec-out screencap -p > "$1.png"; convert "$1.png" -resize 300x -qu
 command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null; }
 adb install android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
+# The "Viewing full screen" tip of a fresh device covers the game and eats the first tap.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $PKG/.MainActivity
 sleep 45; shot a1_menu
 read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr 'x' ' ')
