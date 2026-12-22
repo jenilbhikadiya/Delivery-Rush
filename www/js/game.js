@@ -120,12 +120,18 @@ function startOffer() {
   G.offer = makeOffer(); G.state = 'offer'; G.offerT = G.t; G.timer = 15; ev('offer'); Audio2.offer();
   UI.showOffer(G.offer); buzz([20, 60, 20]);
 }
-// Players do not follow the planned waypoints exactly (the autopilot does), so keep the route starting from where they are.
+// Follow the player along the planned route: tick off waypoints as they are reached and plan again only after
+// leaving the route. (Planning from scratch all the time makes the directions flip at every junction.)
+function segDist(p, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l, 0, 1); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); }
 function reroute(dt) {
-  G.rerouteT = (G.rerouteT || 0) - dt; if (G.auto || !G.target || G.rerouteT > 0) return;
-  G.rerouteT = .4; G.route = plan(pl.x, pl.z, G.target[0], G.target[1]); G.wp = 0;
+  if (G.auto || !G.target || !G.route.length) return;
+  const me = [pl.x, pl.z], r = G.route, at = k => k < 0 ? G.routeFrom || me : r[k];
+  while (G.wp < r.length - 1 && (Math.hypot(r[G.wp][0] - me[0], r[G.wp][1] - me[1]) < 8 || segDist(me, r[G.wp], r[G.wp + 1]) < 4.5)) G.wp++;
+  G.offT = segDist(me, at(G.wp - 1), at(G.wp)) > 13 ? (G.offT || 0) + dt : 0;
+  if (G.offT > .8) { G.offT = 0; planRoute(); }
 }
-function setLeg(tgt) { G.target = tgt; G.route = plan(pl.x, pl.z, tgt[0], tgt[1]); G.wp = 0; G.legStart = G.t; }
+function planRoute() { G.routeFrom = [pl.x, pl.z]; G.route = plan(pl.x, pl.z, G.target[0], G.target[1]); G.wp = 0; }
+function setLeg(tgt) { G.target = tgt; planRoute(); G.offT = 0; G.legStart = G.t; }
 function accept() {
   if (G.state !== 'offer') return; Audio2.click();
   G.order = G.offer; G.offer = null; G.state = 'pickup'; G.timer = G.order.pickT; setLeg(G.order.from); G.deliveryStart = G.t; ev('accept');

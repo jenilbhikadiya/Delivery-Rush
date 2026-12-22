@@ -222,7 +222,8 @@ function updPlayer(dt) {
   const myM = { cycle: 95, scooter: 190, moto: 260, van: 2400, truck: 12000, car: 1300 }[G.veh] || 300;
   for (const c of cars) {
     const [cx, cz, ch] = carPos(c); if (Math.abs(cx - pl.x) > 14 || Math.abs(cz - pl.z) > 14) continue;
-    const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2); if (!hit) continue;
+    const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2);
+    if (!hit) { if (!c.wreck && spd > 9 && G.t > (c.nm || 0) && pl.crashCd < 0 && obbHit(pl.x, pl.z, pl.h, myL * .5, myW + .85, cx, cz, ch, c.L / 2, c.Wd / 2)) { c.nm = G.t + 8; closeCall(); } continue; }
     pl.x += hit[0]; pl.z += hit[1];
     const n = hit[2]; // points from car toward player
     const pvx = Math.cos(pl.h) * pl.v, pvz = Math.sin(pl.h) * pl.v;
@@ -263,7 +264,7 @@ function updFallen(dt) {
   if (pl.fallen <= 0) { pl.fallen = 0; pl.lean = 0; pl.v = 0; G.camTP = G.camTPgoal; toast('BACK ON THE BIKE'); }
 }
 function crash(k, what, cx, cz) {
-  pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
+  G.close = 0; pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
   Audio2.crash(k);
   if (G.order) G.order.fresh = Math.max(0, G.order.fresh - k * (G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);

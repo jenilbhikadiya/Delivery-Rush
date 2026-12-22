@@ -74,6 +74,14 @@ const RECEIPT = {
   update() { if (this.on && (G.t > this.until || G.state === 'offer' || G.mode !== 'city')) this.set(false); }
 };
 
+// ---------------- close calls ----------------
+// Squeezing past moving traffic at speed pays a little XP; chaining them within a few seconds pays more.
+function closeCall() {
+  G.close = G.t - (G.closeT || -99) < 7 ? Math.min(5, (G.close || 0) + 1) : 1; G.closeT = G.t;
+  const xp = 5 * G.close; G.xpGain(xp); G.stats.close = (G.stats.close || 0) + 1; Audio2.ding(1 + G.close * .12); buzz(15);
+  const p = $('pop'); p.textContent = 'Close call' + (G.close > 1 ? ' ×' + G.close : '') + '  +' + xp + ' XP'; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
+}
+
 // ---------------- cancel an order ----------------
 const canCancel = () => G.mode === 'city' && !!G.order && (G.state === 'pickup' || G.state === 'deliver');
 function cancelOrder() {
@@ -112,6 +120,7 @@ function helpHtml() {
     + '<div class="sect">Earn more</div>'
     + row('Five stars in a row', 'From the third perfect delivery, each one adds a streak bonus of up to 50%.')
     + row('Ride clean', 'Crashes spoil the food, cost stars and damage your vehicle. Repair it in the Garage.')
+    + row('Close calls', 'Pass moving traffic within arm\'s reach at speed for bonus XP. Chain them for more.')
     + row('Rain, night and doorstep', 'Rain pays +20%, night pays +15%, and walking to the door pays +12%.')
     + '<div class="sect">Controls</div>'
     + (TOUCH_UI ? row('Touch', 'GAS, BRAKE (hold to reverse) and steering. ⚡ boosts. ◉ changes the camera. Settings has slide steering.') : '')

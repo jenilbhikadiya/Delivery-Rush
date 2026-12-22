@@ -437,8 +437,8 @@ function render(dt) {
   const spd = Math.abs(pl.v), sf = G.mode === 'flight' ? .4 : clamp((spd - 10) / 14, 0, 1);
   gl.uniform2f(cu.uTexel, 1 / R.rw, 1 / R.rh);
   gl.uniform1f(cu.uExposure, LIGHT.exposure * (G.settings.bright || 1)); gl.uniform1f(cu.uBloomK, t.bloom.length ? lerp(.07, .16, LIGHT.lampsOn) * (1 + LIGHT.rain * .4) : 0);
-  gl.uniform1f(cu.uAOK, aoOn ? .85 : 0); gl.uniform1f(cu.uVig, .55 + pl.boosting * .4); gl.uniform1f(cu.uSat, lerp(1.12, .9, LIGHT.rain) * lerp(1, .92, LIGHT.lampsOn));
-  gl.uniform1f(cu.uContrast, 1.06); gl.uniform1f(cu.uBlur, q.blur ? (sf * .035 + pl.boosting * .05) * (CAM.aer < .05 ? 1 : 0) : 0);
+  gl.uniform1f(cu.uAOK, aoOn ? .85 : 0); gl.uniform1f(cu.uVig, .55 + pl.boosting * .4); gl.uniform1f(cu.uSat, lerp(1.2, .95, LIGHT.rain) * lerp(1, .92, LIGHT.lampsOn));
+  gl.uniform1f(cu.uContrast, 1.1); gl.uniform1f(cu.uBlur, q.blur ? (sf * .035 + pl.boosting * .05) * (CAM.aer < .05 ? 1 : 0) : 0);
   gl.uniform1f(cu.uFlash, LIGHT.flash * .5); gl.uniform1f(cu.uHurt, pl.hurt * .7); gl.uniform1f(cu.uHdrInv, 1 / HDR_SCALE); gl.uniform1f(cu.uCA, pl.boosting * .006 + pl.hurt * .01); gl.uniform1f(cu.uTime, G.t);
   gl.uniform3fv(cu.uGrade, LIGHT.grade); gl.uniform3fv(cu.uLift, [0, 0, LIGHT.lampsOn * .006]);
   drawFS();
