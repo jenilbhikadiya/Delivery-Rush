@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Start the release app on the emulator, take the first order, ride, press back, and check it is still alive.
+set -euo pipefail
+PKG=com.jenilbhikadiya.deliveryrush
+shot() { adb exec-out screencap -p > "$1.png"; convert "$1.png" -resize 300x -quality 60 "$1.jpg"; echo "BEGIN $1"; base64 -w 0 "$1.jpg"; echo; echo "END $1"; }
+command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick >/dev/null; }
+adb install android/app/build/outputs/apk/release/app-release.apk
+adb logcat -c
+adb shell am start -W -n $PKG/.MainActivity
+sleep 45; shot a1_menu
+read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr 'x' ' ')
+adb shell input tap $((W / 2)) $((H * 54 / 100)); sleep 40; shot a2_after_ride_tap
+adb shell input keyevent KEYCODE_BACK; sleep 12; shot a3_after_back
+adb shell pidof $PKG
+adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' || true
+adb logcat -d | grep -E "FATAL EXCEPTION|chromium.*(Uncaught|ERROR:CONSOLE)|Render process.*(crash|gone)" | tee bad.txt | head -40 || true
+if [ -s bad.txt ]; then echo "Errors in logcat"; exit 1; fi

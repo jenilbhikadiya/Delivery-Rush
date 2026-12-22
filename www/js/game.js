@@ -272,6 +272,12 @@ addEventListener('blur', releaseInput);
 // iOS suspends sound after calls and app switches; any tap brings it back. Also keep Space/Enter from re-pressing the last button.
 addEventListener('pointerdown', () => { if (Audio2.ctx && Audio2.ctx.state !== 'running' && !document.hidden) Audio2.ctx.resume(); }, true);
 addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });
+// Android back button (called by MainActivity): true means the game used it, false sends the app to the background
+window.onAndroidBack = () => {
+  if (!$('panel').classList.contains('hide')) { UI.closePanel(); return true; }
+  if (G.mode === 'menu' || UI.paused) return false;
+  UI.togglePause(); return true;
+};
 const touch = {};
 function bindHold(id, k) {
   const b = $(id); if (!b) return;

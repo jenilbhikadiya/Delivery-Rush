@@ -2,7 +2,7 @@ name: Mobile builds
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -29,6 +29,24 @@ jobs:
         with:
           name: DeliveryRush-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      # Google Play upload file. Signed when the ANDROID_KEYSTORE_* repository secrets exist, unsigned otherwise.
+      - name: Build release bundle (AAB)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          fi
+          cd android && ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliveryRush-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
 
   ios:
     name: iOS simulator build (unsigned)
