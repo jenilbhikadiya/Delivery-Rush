@@ -105,7 +105,10 @@ function updCars(dt) {
     const ax = pl.x - cx, az = pl.z - cz, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx);
     const reach = c.L / 2 + 6;
     if (G.mode === 'city' && ah > 0 && ah < reach + 5 && lt < 2.6) { tv = ah < reach ? 0 : 2; if (ah < reach && Math.abs(pl.v) < 1 && (c.honk -= dt) < 0) { c.honk = 4 + rnd() * 5; Audio2.horn(cx, cz); } }
-    tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz), pedBlocks(c, cx, cz, fx, fz));
+    const pb = propBlocks(c, cx, cz, fx, fz); tv = Math.min(tv, pb, pedBlocks(c, cx, cz, fx, fz));
+    // a closed lane never clears, so move the waiting car past the roadworks once the player is not around to see it
+    c.stuck = pb === 0 && c.v < .2 ? (c.stuck || 0) + dt : 0;
+    if (c.stuck > 6 && Math.hypot(ax, az) > 90) { const ns = c.s + 34 * c.dir; if (!cars.some(o => o !== c && !o.wreck && o.ax === c.ax && o.line === c.line && o.dir === c.dir && Math.abs(o.s - ns) < (o.L + c.L) / 2 + 3)) { c.s = ns; c.stuck = 0; } }
     for (const w of wrecks) { const bx = w.wx - cx, bz = w.wz - cz; const bh = bx * fx + bz * fz, bl = Math.abs(-bx * fz + bz * fx); if (bh > 0 && bh < c.L / 2 + w.L / 2 + 7 && bl < 2.8) { tv = 0; if ((c.honk -= dt) < 0 && bh < c.L + 6) { c.honk = 5 + rnd() * 6; Audio2.horn(cx, cz); } } }
     for (const o of cars) { if (o === c || o.wreck || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
     // traffic lights: stop before the next intersection on red/amber

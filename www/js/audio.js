@@ -13,18 +13,19 @@ const Audio2 = {
     const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0);
     this.master = c.createGain(); this.master.gain.value = this.on ? .8 : 0; this.master.connect(c.destination);
     const comp = c.createDynamicsCompressor(); comp.connect(this.master); this.out = comp;
+    this.loops = c.createGain(); this.loops.connect(comp); this.ducked = false;
     // noise buffer
     const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nb.getChannelData(0); let last = 0;
     for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = w * .5 + last * 3; }
     this.noise = nb;
-    const loopNoise = (type, freq, q) => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(this.out); n.start(); return { f, g }; };
+    const loopNoise = (type, freq, q) => { const n = c.createBufferSource(); n.buffer = nb; n.loop = true; const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(this.loops); n.start(); return { f, g }; };
     // engine: two detuned saws + square sub through a lowpass, with tremolo
     const o1 = c.createOscillator(), o2 = c.createOscillator(), o3 = c.createOscillator(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'square';
     const ef = c.createBiquadFilter(); ef.type = 'lowpass'; ef.frequency.value = 400; ef.Q.value = 3;
     const eg = c.createGain(); eg.gain.value = 0; const trem = c.createGain(); trem.gain.value = 1;
     const lfo = c.createOscillator(); lfo.frequency.value = 18; const lg = c.createGain(); lg.gain.value = .3; lfo.connect(lg); lg.connect(trem.gain); lfo.start();
     for (const o of [o1, o2, o3]) { o.connect(ef); o.start(); }
-    ef.connect(trem); trem.connect(eg); eg.connect(this.out);
+    ef.connect(trem); trem.connect(eg); eg.connect(this.loops);
     this.eng = { o1, o2, o3, ef, eg, lfo };
     this.wind = loopNoise('bandpass', 800, .7);
     this.rain = loopNoise('highpass', 1200, .3);
@@ -34,7 +35,9 @@ const Audio2 = {
   },
   setOn(v) { this.on = v; if (this.master) this.master.gain.value = v ? .8 : 0; },
   update(dt) {
-    if (!this.ready) return; const c = this.ctx, t = c.currentTime;
+    if (!this.ready) return;
+    if (UI.paused !== this.ducked) { this.ducked = UI.paused; this.loops.gain.setTargetAtTime(UI.paused ? 0 : 1, this.ctx.currentTime, .08); } // engine, wind and rain go quiet while paused
+    const c = this.ctx, t = c.currentTime;
     const v = Math.abs(pl.v), kind = VEH(G.veh).kind, id = G.veh;
     const e = this.eng; const plane = G.mode === 'flight';
     let base = id === 'cycle' ? 0 : id === 'moto' ? 70 : id === 'truck' ? 38 : id === 'van' ? 48 : plane ? 90 : 55;
