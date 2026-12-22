@@ -65,6 +65,16 @@ function solidHit(o, x, z, r) {
   if (Math.abs(lx) < o.hl + r && Math.abs(lz) < o.hw + r) { const px = o.hl + r - Math.abs(lx), pz = o.hw + r - Math.abs(lz); return px < pz ? [c * Math.sign(lx) * px, s * Math.sign(lx) * px] : [-s * Math.sign(lz) * pz, c * Math.sign(lz) * pz]; }
   return null;
 }
+// Riding slowly straight into something: slip around its nearer side instead of staying pinned against it.
+function slipPast(o, p, r, dt) {
+  const n = Math.hypot(p[0], p[1]); if (n < 1e-6 || pl.v < .3) return;
+  const nx = p[0] / n, nz = p[1] / n; if (Math.cos(pl.h) * nx + Math.sin(pl.h) * nz > -.6) return; // only a glancing touch
+  const tx = -nz, tz = nx, off = (pl.x - o.x) * tx + (pl.z - o.z) * tz, half = Math.abs(Math.cos(o.h) * tx + Math.sin(o.h) * tz) > .7 ? o.hl : o.hw;
+  let side = off >= 0 ? 1 : -1; const free = s => { const k = (half + r + .1) * s - off; return walkable(pl.x + tx * k, pl.z + tz * k); };
+  if (!free(side) && free(-side)) side = -side;
+  const x = pl.x + tx * side * 1.8 * dt, z = pl.z + tz * side * 1.8 * dt; if (walkable(x, z)) { pl.x = x; pl.z = z; }
+  pl.v = Math.min(pl.v, 1.8);
+}
 function updProps(dt) {
   if (G.mode !== 'city') return;
   const v = VEH(G.veh); const onFoot = FOOT.on; const r = onFoot ? .3 : v.kind === 'four' ? 1.2 : .5; const spd = onFoot ? 0 : Math.abs(pl.v);
@@ -73,7 +83,7 @@ function updProps(dt) {
     if (Math.abs(o.x - pl.x) > 8 || Math.abs(o.z - pl.z) > 8) continue;
     const p = solidHit(o, pl.x, pl.z, r); if (!p) continue;
     pl.x += p[0]; pl.z += p[1];
-    if (spd > 4 && pl.crashCd < 0) { crash(Math.min(1, spd / 16), o.type); pl.v *= -.2; } else pl.v *= .8;
+    if (spd > 4 && pl.crashCd < 0) { crash(Math.min(1, spd / 16), o.type); pl.v *= -.2; } else { pl.v *= .8; slipPast(o, p, r, dt); }
   }
   for (const c of PROPS.cones) {
     if (c.hit) {
@@ -106,7 +116,7 @@ function updProps(dt) {
     w.t += dt; const walk = Math.sin(w.t * .2) > .2; w.v = walk ? .7 : 0; if (rnd() < dt * .1) w.h += (rnd() - .5) * 2;
     const nx = w.x + Math.cos(w.h) * w.v * dt, nz = w.z + Math.sin(w.h) * w.v * dt; if (walkable(nx, nz) && !(nx > EXT / 2 - 170 && nx < EXT / 2 + 170 && nz < -4)) { w.x = nx; w.z = nz; } else w.h += Math.PI * .7;
     const o = { x: w.x, z: w.z, h: w.h, hl: 1, hw: .4 }; const p = solidHit(o, pl.x, pl.z, r);
-    if (p) { pl.x += p[0]; pl.z += p[1]; if (spd > 4 && pl.crashCd < 0) { crash(Math.min(1, spd / 18), 'cow'); pl.v *= -.2; Audio2.tone(140, 'sawtooth', Audio2.ctx ? Audio2.ctx.currentTime : 0, .05, .25, .9, 110); } else pl.v *= .8; }
+    if (p) { pl.x += p[0]; pl.z += p[1]; if (spd > 4 && pl.crashCd < 0) { crash(Math.min(1, spd / 18), 'cow'); pl.v *= -.2; Audio2.tone(140, 'sawtooth', Audio2.ctx ? Audio2.ctx.currentTime : 0, .05, .25, .9, 110); } else { pl.v *= .8; slipPast(o, p, r, dt); } }
   }
   if (G.coinsRun && G.t - G.coinT > 1.5) { G.coinsRun = 0; }
 }

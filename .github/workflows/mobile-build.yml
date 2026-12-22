@@ -2,11 +2,27 @@ name: Mobile builds
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
+# A newer push to a pull request replaces its older run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  game:
+    name: Game play tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm i --no-save --ignore-scripts playwright && npx playwright install --with-deps chromium
+      - run: npm test
+
   android:
     name: Android debug APK
     runs-on: ubuntu-latest
@@ -29,6 +45,24 @@ jobs:
         with:
           name: DeliveryRush-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+      # Google Play upload file. Signed when the ANDROID_KEYSTORE_* repository secrets exist, unsigned otherwise.
+      - name: Build release bundle (AAB)
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          fi
+          cd android && ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliveryRush-release-aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
 
   ios:
     name: iOS simulator build (unsigned)

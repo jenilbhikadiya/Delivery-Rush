@@ -52,6 +52,7 @@ Debug URL options: `?demo=1` autopilot, `?q=0..3` quality, `?time=dawn|noon|suns
 ## Play in a browser
 
 ```sh
+npm test             # plays the game in headless Chromium (needs Playwright); also runs in CI
 npm run serve        # http://localhost:8080   (?demo=1 runs the autopilot demo)
 ```
 

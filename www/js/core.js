@@ -104,7 +104,7 @@ function compile(vs, fs, defines = '') {
       const log = gl.getShaderInfoLog(sh); console.error(log, '\n', (head + s).split('\n').map((l, i) => (i + 1) + ': ' + l).join('\n'));
       throw new Error('shader: ' + log);
     }
-    gl.attachShader(p, sh);
+    gl.attachShader(p, sh); gl.deleteShader(sh); // freed together with the program
   }
   gl.bindAttribLocation(p, 0, 'aP'); gl.bindAttribLocation(p, 1, 'aN'); gl.bindAttribLocation(p, 2, 'aC'); gl.bindAttribLocation(p, 3, 'aM');
   gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));

@@ -20,7 +20,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none;transition:opacity .4s}
 #hud button{pointer-events:auto}
 #topbar{position:absolute;top:calc(12px + var(--st));left:0;right:0;text-align:center}
-#obj{font:900 14px Inter,sans-serif;letter-spacing:.5px;text-shadow:0 2px 6px rgba(0,0,0,.8);text-transform:uppercase;padding:0 110px}
+#obj{font:900 14px Inter,sans-serif;letter-spacing:.5px;text-shadow:0 2px 6px rgba(0,0,0,.8);text-transform:uppercase;margin:0 64px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #timer{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:20px;background:rgba(20,24,32,.55);border:1px solid rgba(255,255,255,.25);font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #timer.low{background:rgba(200,40,40,.75)}
 #nav{display:none;align-items:center;gap:7px;margin-top:6px;padding:5px 14px 5px 9px;border-radius:20px;background:rgba(26,109,255,.88);font:800 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
@@ -57,10 +57,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #receipt{position:absolute;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(168px + var(--sb));max-width:380px;margin:0 auto;background:#fff;color:#111;border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(24px) scale(.97);transition:opacity .22s,transform .22s,visibility .22s}
 #receipt.show{opacity:1;visibility:visible;transform:none;pointer-events:auto}
 #receipt .rt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#receipt small{display:block;font:600 12px Inter,sans-serif;color:#666;margin-top:3px}
-#rcStars{font:400 22px Inter,sans-serif;color:#f0a500;letter-spacing:2px;line-height:1}#receipt .ra{text-align:right}#rcTotal{font:900 24px Inter,sans-serif;color:#13a35a;line-height:1}
+#rcStars{font:400 22px Inter,sans-serif;color:#f0a500;letter-spacing:2px;line-height:1}#receipt .ra{text-align:right}#rcTotal{white-space:nowrap;font:900 24px Inter,sans-serif;color:#13a35a;line-height:1}
 #rcLines{margin-top:10px;border-top:1px dashed #d5d8de;padding-top:8px;display:grid;gap:3px}#rcLines div{display:flex;justify-content:space-between;font:600 13px Inter,sans-serif;color:#555}#rcLines b{color:#111}
 #coach{position:absolute;left:calc(16px + var(--sl));right:calc(16px + var(--sr));bottom:calc(176px + var(--sb));max-width:400px;margin:0 auto;display:flex;align-items:center;gap:8px;background:rgba(14,16,22,.92);border:2px solid #ffc531;border-radius:16px;padding:10px 6px 10px 14px;font:600 14px/1.4 Inter,sans-serif;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 #coach.show{opacity:1;visibility:visible}#coach.up{bottom:calc(372px + var(--sb))}#coach b{color:#ffc531}#coachT{flex:1}#coachX{width:40px;height:40px;border:0;background:none;color:#aab3c5;font:700 14px Inter,sans-serif;flex:none}
+#pop{position:absolute;left:0;right:0;top:46%;text-align:center;font:italic 900 19px Inter,sans-serif;color:#7fdbff;text-shadow:0 2px 8px rgba(0,0,0,.8);opacity:0}#pop.go{animation:pop 1.3s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.08)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,197,49,.55)}}#accept.pulse{animation:pulse 1.1s infinite}
 #slide{display:none;position:relative;width:158px;height:68px;border-radius:36px;border:2px solid rgba(255,255,255,.55);background:rgba(20,24,32,.4);align-items:center;justify-content:space-between;padding:0 14px;pointer-events:auto;touch-action:none}
 #slide i{font:800 13px Inter,sans-serif;opacity:.7;pointer-events:none}#slideK{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
@@ -105,7 +107,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.paused #hud{display:none}
 #title.hide,.hide{opacity:0;pointer-events:none!important;visibility:hidden}
 #end{opacity:0;pointer-events:none}
-#title h1,#end h1{font:900 68px Inter,"Arial Black",sans-serif;line-height:.92;letter-spacing:1px;text-shadow:0 6px 24px rgba(0,0,0,.55);font-style:italic}
+#title h1,#end h1{font:900 clamp(40px,17vw,68px) Inter,"Arial Black",sans-serif;line-height:.92;letter-spacing:1px;text-shadow:0 6px 24px rgba(0,0,0,.55);font-style:italic}
 #title h1 em,#end h1 em{font-style:italic;color:#ffc531}
 #title p,#end p{margin-top:14px;font:700 13px Inter,sans-serif;letter-spacing:2px;text-transform:uppercase;text-shadow:0 2px 8px #000}
 #menuBtns{margin-top:34px;display:flex;flex-direction:column;gap:10px;align-items:center}
@@ -141,12 +143,13 @@ body.paused #hud{display:none}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px Inter;letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
+@media (max-width:359px){.cb{width:54px;height:54px}#ctrlL{gap:6px}#bH{right:calc(142px + var(--sr));width:42px;height:42px}#bN{width:46px;height:46px}#slide{width:118px;height:58px}#slideK{width:46px;height:46px;margin:-23px 0 0 -23px}#obj{font-size:12px}#nav{font-size:13px;padding:4px 10px 4px 7px}#timer{font-size:14px;padding:3px 10px}}
 @media (max-height:560px){#title h1{font-size:46px}#menuBtns{margin-top:16px}}
 /* Phone held sideways: short and wide. Keep the play area clear in the middle, controls in the thumb corners,
    info along the top edge, and the order card between the two thumb clusters. Insets cover the notch side. */
 @media (orientation:landscape) and (max-height:560px){
 #topbar{top:calc(6px + var(--st))}
-#obj{font-size:12px;padding:0 calc(170px + var(--sr)) 0 calc(150px + var(--sl))}
+#obj{font-size:12px;margin:0 calc(170px + var(--sr)) 0 calc(150px + var(--sl))}
 #timer{font-size:15px;margin-top:3px;padding:2px 12px}#dist{margin-top:3px;font-size:11px}
 #wallet{top:calc(8px + var(--st));gap:4px}
 .pill{font-size:13px;padding:3px 9px}
@@ -200,6 +203,7 @@ body.paused #hud{display:none}
     <div class="btns"><button id="skip">SKIP</button><button id="accept">ACCEPT</button></div><div class="tbar"><i id="ofBar"></i></div></div>
   <div id="receipt"><div class="rt"><div><div id="rcStars"></div><small id="rcNote"></small></div><div class="ra"><b id="rcTotal"></b><small id="rcXp"></small></div></div><div id="rcLines"></div></div>
   <div id="coach"><span id="coachT"></span><button id="coachX" aria-label="Skip the guide">✕</button></div>
+  <div id="pop"></div>
   <div id="toast"></div>
   <div id="prog"><div id="progtxt">Picking up order…</div><div class="bar"><i id="progbar"></i></div></div>
   <div id="speedo"><b id="kmh">0</b><span>km/h</span><div class="xp"><i id="boostbar"></i></div><div id="alt"></div><div id="hp"></div></div>

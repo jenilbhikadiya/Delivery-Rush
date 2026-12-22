@@ -339,7 +339,13 @@ function generateCity(def) {
   // ---- global (outskirts) ----
   g.global();
   const gc = snow ? hex('#e9eff4') : ground;
-  g.bx(EXT / 2, -.45, EXT / 2, 4000, .3, 4000, gc, 5);
+  // One 4 km slab loses depth precision once it is clipped at the camera, and at some screen sizes the grass then
+  // covers the roads. Tiles keep it exact, and the part hidden under the city is left out.
+  for (let i = -10; i < 10; i++) for (let j = -10; j < 10; j++) {
+    const x0 = EXT / 2 + i * 200, z0 = EXT / 2 + j * 200;
+    if (x0 >= 0 && z0 >= 0 && x0 + 200 <= EXT && z0 + 200 <= EXT) continue;
+    g.bx(x0 + 100, -.45, z0 + 100, 200, .3, 200, gc, 5);
+  }
   // coast: water on one side
   if (def.coast) {
     const side = def.coast - 1;
