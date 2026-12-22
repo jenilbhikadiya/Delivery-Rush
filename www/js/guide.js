@@ -10,6 +10,11 @@ function buzz(ms) { if (CAN_BUZZ && G.settings.haptic !== 0) try { navigator.vib
 // ---------------- turn-by-turn ----------------
 // What the player should do next: { a: arrow angle (0 = ahead, + = right), txt }
 function nextTurn() {
+  if (G.mode === 'flight') {
+    if (FL.landing || FL.takeoff) return null;
+    const p = FL.route[FL.hoop] || FL.dest, ring = !!FL.route[FL.hoop], dy = p[1] - pl.y;
+    return { a: wrapA(Math.atan2(p[2] - pl.z, p[0] - pl.x) - pl.h), txt: (ring ? 'Ring ' : 'Runway ') + Math.round(Math.hypot(p[0] - pl.x, p[2] - pl.z) / 10) * 10 + ' m' + (ring && dy > 25 ? ' · climb' : ring && dy < -25 ? ' · descend' : '') };
+  }
   if (!G.target || (G.state !== 'pickup' && G.state !== 'deliver')) return null;
   const left = Math.max(1, Math.round(distLeft()));
   if (FOOT.on) { // walkers can cut corners, so point straight at the door

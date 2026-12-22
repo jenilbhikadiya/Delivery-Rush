@@ -86,6 +86,7 @@ function makeOffer() {
   else if (vs.maxKg >= 15 && r < .35) type = 'parcel';
   const o = { type, fresh: 100, express: G.rank >= 5 && rnd() < .22, fragile: G.rank >= 10 && rnd() < .15, cust: pick(CUSTOMERS) };
   if (type === 'air') {
+    o.express = o.fragile = false;
     const opts = unlockedCities().filter(c => c.id !== G.city); const to = pick(opts);
     o.to = to; o.kg = 2000 + ((rnd() * 18) | 0) * 1000; o.from = CITY.airport.pickup; o.rest = { name: CITY.def.name + ' Air Cargo', items: (o.kg / 1000) + ' t cargo → ' + to.name };
     const km = geoDist(def, to); o.pay = Math.round((2500 + km * 1.4) * rankMult()); o.xp = Math.round(300 + km * .05);
@@ -465,7 +466,9 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   x.fillStyle = '#4a4f5c'; x.fillRect(EXT / 2 - 170, -170, 340, 166);
   for (const b of CITY.blocks) { x.fillStyle = b.park ? '#3f7046' : '#2f3644'; x.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
   if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { x.strokeStyle = '#36c5ff'; x.lineWidth = 5 / sc; x.lineJoin = 'round'; x.beginPath(); x.moveTo(pl.x, pl.z); for (let k = G.wp; k < G.route.length; k++) x.lineTo(G.route[k][0], G.route[k][1]); x.stroke(); }
-  const pin = (p, c) => { x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
+  const pin = (p, c) => { // destinations beyond the map edge stay visible on its rim
+    const dx = p[0] - pl.x, dz = p[1] - pl.z, d = Math.hypot(dx, dz), m = (Rr - 10) / sc; if (d > m) p = [pl.x + dx / d * m, pl.z + dz / d * m];
+    x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
   for (const r of CITY.rests) { x.fillStyle = 'rgba(255,138,61,.6)'; x.beginPath(); x.arc(r.target[0], r.target[1], 3.5 / sc, 0, 7); x.fill(); }
   footMapPins(x, sc);
   const o = G.order || G.offer;
@@ -490,7 +493,7 @@ function hud() {
   document.body.classList.toggle('flying', fl);
   setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: FOOT.on ? 'On foot · waiting for orders' : 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
   const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
-  setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  setT('dist', fl ? (FL.landing ? '' : FL.hoop + '/' + FL.route.length + ' rings passed') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
   guideHud();
   if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
   setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
@@ -508,7 +511,7 @@ function hud() {
   if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; $('ctr').style.display = ctr ? '' : 'none'; }
   if (!fl) { mini.clearRect(0, 0, 192, 192); drawMap(mini, 96, 96, 94, .55, true); }
   if ((phoneTick++) % 3 === 0 && !fl && G.camTP < .5) drawPhone(); // the handlebar phone is only visible in first person
-  if (!fl) footHud();
+  footHud();
   if (UI.fps) setT('fps', Math.round(R.fps) + ' fps · ' + R.q.name + ' ' + Math.round(R.scale * 100) + '%'); else setT('fps', '');
 }
 

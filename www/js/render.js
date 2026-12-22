@@ -205,7 +205,7 @@ function sceneDraw(planes, pass, eye) {
   // pass: 'shadow' | 'refl' | 'main'
   const u = curProg.u; const maxD = R.q.dist;
   if (G.mode === 'flight') {
-    if (pass !== 'shadow') drawM(OCEAN, M4.T(pl.x - (pl.x % 400), 0, pl.z - (pl.z % 400)));
+    if (pass !== 'shadow') drawM(OCEAN, M4.T(pl.x - (pl.x % 400), -1.5, pl.z - (pl.z % 400)));
     drawM(MESH.ISLANDS, ID);
     drawM(RUNWAY, M4.chain(M4.T(FL.dest[0], 0, FL.dest[2]), M4.RY(-FL.destH)));
     drawM(RUNWAY, M4.T(0, 0, 0));
