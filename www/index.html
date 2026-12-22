@@ -65,6 +65,12 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #slide{display:none;position:relative;width:158px;height:68px;border-radius:36px;border:2px solid rgba(255,255,255,.55);background:rgba(20,24,32,.4);align-items:center;justify-content:space-between;padding:0 14px;pointer-events:auto;touch-action:none}
 #slide i{font:800 13px Inter,sans-serif;opacity:.7;pointer-events:none}#slideK{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
 .slide #slide{display:flex}.slide #bL,.slide #bR{display:none}
+.mrow{max-width:380px}.mrow button{position:relative}.mrow button.dot:after{content:"";position:absolute;top:-3px;right:-1px;width:13px;height:13px;border-radius:50%;background:#ff4b3e;border:2px solid #fff}
+.note{font:500 13px/1.5 Inter,sans-serif;color:#aab3c5;margin:10px 0}
+.item button.alt{background:#2a2f3b;color:#cfd6e4;padding:9px 10px;font-size:12px}
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}.days div{background:#1b1f29;border:2px solid transparent;border-radius:14px;padding:12px 6px;text-align:center}.days b{display:block;font:900 17px Inter,sans-serif;margin:5px 0}.days small{font:600 11px Inter,sans-serif;color:#9aa3b5}
+.days .got{opacity:.5}.days .now{border-color:#ffc531;background:#2b2715}.days .big{grid-column:1/-1;background:linear-gradient(120deg,#3d3410,#5a2f10)}.days .big b{font-size:24px;color:#ffd75e}
+.wide.go{background:#13a35a!important}
 .wide{width:100%;padding:13px;border-radius:12px;border:0;background:#2a2f3b;color:#fff;font:800 14px Inter,sans-serif}
 #mCancel{padding:10px 16px;border-radius:20px;border:0;background:rgba(150,35,35,.85);color:#fff;font:800 13px Inter,sans-serif}
 #toast{position:absolute;left:0;right:0;top:34%;text-align:center;font:900 32px Inter,sans-serif;text-shadow:0 4px 14px rgba(0,0,0,.6);opacity:0;padding:0 20px}
@@ -131,7 +137,7 @@ body.paused #hud{display:none}
 .cred{color:#7a8396;font:500 11px Inter;line-height:1.5}
 #globe{width:100%;aspect-ratio:1;display:block;touch-action:none}
 .cityinfo{background:#1b1f29;border-radius:12px;padding:12px;font:600 13px Inter;line-height:1.6;color:#cfd6e4}.cityinfo b{color:#fff;font-size:16px}
-#snack{position:fixed;left:50%;bottom:calc(36px + var(--sb));transform:translate(-50%,20px);max-width:86vw;padding:11px 18px;border-radius:22px;background:#fff;color:#111;font:700 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:28;text-align:center}#snack.show{opacity:1;transform:translate(-50%,0)}
+#snack{position:fixed;width:max-content;left:50%;bottom:calc(36px + var(--sb));transform:translate(-50%,20px);max-width:86vw;padding:11px 18px;border-radius:22px;background:#fff;color:#111;font:700 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:28;text-align:center}#snack.show{opacity:1;transform:translate(-50%,0)}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px Inter;letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
@@ -206,7 +212,7 @@ body.paused #hud{display:none}
 </div>
 <div id="title"><h1>DELIVERY<br><em>RUSH</em></h1><p id="tag">A planet-wide delivery career</p>
   <div id="menuBtns"><button id="play">RIDE</button>
-    <div class="mrow"><button id="mGarage">Garage</button><button id="mMap">World Map</button><button id="mCareer">Career</button><button id="mSettings">Settings</button><button id="mHelp">How to play</button></div><button id="mCancel" style="display:none">Cancel order</button></div></div>
+    <div class="mrow"><button id="mDaily">Daily reward</button><button id="mGarage">Garage</button><button id="mDepots">Depots</button><button id="mMap">World Map</button><button id="mCareer">Career</button><button id="mSettings">Settings</button><button id="mHelp">How to play</button></div><button id="mCancel" style="display:none">Cancel order</button></div></div>
 <div id="end"><h1>DELIVERY<br><em>RUSH</em></h1><p>Built entirely in code by Claude</p>
   <div class="stats"><div><b id="eCash">₹0</b>earned</div><div><b id="eTime">0:00</b>delivery time</div><div><b>12</b>cities</div></div>
   <div class="tags"><span>WebGL2 HDR engine</span><span>Soft shadows</span><span>Wet reflections</span><span>Day / night</span><span>6 vehicles</span><span>Endless career</span></div></div>
@@ -223,6 +229,8 @@ body.paused #hud{display:none}
 <script src="js/humans.js"></script>
 <script src="js/foot.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/music.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
 <script>

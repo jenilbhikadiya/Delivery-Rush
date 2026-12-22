@@ -37,7 +37,7 @@ const Audio2 = {
   update(dt) {
     if (!this.ready) return;
     if (UI.paused !== this.ducked) { this.ducked = UI.paused; this.loops.gain.setTargetAtTime(UI.paused ? 0 : 1, this.ctx.currentTime, .08); } // engine, wind and rain go quiet while paused
-    const c = this.ctx, t = c.currentTime;
+    const c = this.ctx, t = c.currentTime; MUSIC.update(c);
     const v = Math.abs(pl.v), kind = VEH(G.veh).kind, id = G.veh;
     const e = this.eng; const plane = G.mode === 'flight';
     let base = id === 'cycle' ? 0 : id === 'moto' ? 70 : id === 'truck' ? 38 : id === 'van' ? 48 : plane ? 90 : 55;
