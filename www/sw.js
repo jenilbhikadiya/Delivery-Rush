@@ -1,9 +1,9 @@
 // Offline support for the installed web app (PWA).
 // Bump VERSION whenever files in www/ change so players get the update.
-const VERSION = 'dr-v7';
+const VERSION = 'dr-v8';
 const SHELL = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
-  './js/core.js', './js/shaders.js', './js/world.js', './js/audio.js', './js/sim.js', './js/props.js', './js/humans.js', './js/foot.js', './js/render.js', './js/game.js'];
+  './js/core.js', './js/shaders.js', './js/world.js', './js/audio.js', './js/sim.js', './js/props.js', './js/humans.js', './js/foot.js', './js/guide.js', './js/economy.js', './js/music.js', './js/render.js', './js/game.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

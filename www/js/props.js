@@ -113,7 +113,14 @@ function updProps(dt) {
 // traffic: stop for solids & cows in their lane
 function propBlocks(c, cx, cz, fx, fz) {
   let tv = 1e9;
-  for (const o of PROPS.solids) { const ax = o.x - cx, az = o.z - cz; const ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx); if (ah > 0 && ah < c.L / 2 + 8 && lt < 1.6) tv = 0; }
+  c.want = 0;
+  for (const o of PROPS.solids) {
+    const ax = o.x - cx, az = o.z - cz; if (Math.abs(ax) > 34 || Math.abs(az) > 34) continue;
+    const ah = ax * fx + az * fz, sd = -ax * fz + az * fx;
+    if (ah > 0 && ah < c.L / 2 + 8 && Math.abs(sd) < 1.6) tv = 0;
+    // roadworks or something parked in the lane: ease towards the centre line and pass it
+    const m = 3 - (c.lat || 0) - sd; if (ah > -c.L / 2 - 3 && ah < c.L / 2 + 22 && m > 1.6 && m < 4.6) { c.want = Math.max(c.want, clamp(4.95 - m, 0, 2.3)); if (tv > 5) tv = 5; }
+  }
   for (const w of PROPS.cows) { const ax = w.x - cx, az = w.z - cz; const ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx); if (ah > 0 && ah < c.L / 2 + 7 && lt < 1.8) tv = 0; }
   return tv;
 }

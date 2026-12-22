@@ -78,7 +78,7 @@ function spawnTraffic(density) {
   }
 }
 const MASS = { sedan: 1400, hatch: 1150, suv: 2000, taxi: 1400, pickup: 2100, sports: 1350, auto: 420, bus: 11000, van: 2400, truck: 12000 };
-function carPos(c) { if (c.wreck) return [c.wx, c.wz, c.wh]; return c.ax === 'x' ? [c.s, c.line - 3 * c.dir, c.dir > 0 ? 0 : Math.PI] : [c.line + 3 * c.dir, c.s, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2]; }
+function carPos(c) { if (c.wreck) return [c.wx, c.wz, c.wh]; const o = (3 - (c.lat || 0)) * c.dir, y = c.yaw || 0; return c.ax === 'x' ? [c.s, c.line - o, (c.dir > 0 ? 0 : Math.PI) + y] : [c.line + o, c.s, (c.dir > 0 ? Math.PI / 2 : -Math.PI / 2) + y]; }
 // traffic signals: X roads green 0-7s, all-red 7-8, Z roads green 8-15, all-red 15-16
 function sigState(ax) { const t = G.t % 16; if (ax === 'x') return t < 6 ? 'g' : t < 7 ? 'y' : 'r'; return t >= 8 && t < 14 ? 'g' : t >= 8 && t < 15 ? 'y' : 'r'; }
 // turn a lane car into a free rigid body (it got hit)
@@ -105,10 +105,8 @@ function updCars(dt) {
     const ax = pl.x - cx, az = pl.z - cz, ah = ax * fx + az * fz, lt = Math.abs(-ax * fz + az * fx);
     const reach = c.L / 2 + 6;
     if (G.mode === 'city' && ah > 0 && ah < reach + 5 && lt < 2.6) { tv = ah < reach ? 0 : 2; if (ah < reach && Math.abs(pl.v) < 1 && (c.honk -= dt) < 0) { c.honk = 4 + rnd() * 5; Audio2.horn(cx, cz); } }
-    const pb = propBlocks(c, cx, cz, fx, fz); tv = Math.min(tv, pb, pedBlocks(c, cx, cz, fx, fz));
-    // a closed lane never clears, so move the waiting car past the roadworks once the player is not around to see it
-    c.stuck = pb === 0 && c.v < .2 ? (c.stuck || 0) + dt : 0;
-    if (c.stuck > 6 && Math.hypot(ax, az) > 90) { const ns = c.s + 34 * c.dir; if (!cars.some(o => o !== c && !o.wreck && o.ax === c.ax && o.line === c.line && o.dir === c.dir && Math.abs(o.s - ns) < (o.L + c.L) / 2 + 3)) { c.s = ns; c.stuck = 0; } }
+    tv = Math.min(tv, propBlocks(c, cx, cz, fx, fz), pedBlocks(c, cx, cz, fx, fz));
+    const lat0 = c.lat || 0; c.lat = lat0 + clamp(c.want - lat0, -1.6 * dt, 2.2 * dt) * Math.min(1, .15 + c.v / 3); c.yaw = clamp((c.lat - lat0) / dt / Math.max(3, c.v), -.3, .3);
     for (const w of wrecks) { const bx = w.wx - cx, bz = w.wz - cz; const bh = bx * fx + bz * fz, bl = Math.abs(-bx * fz + bz * fx); if (bh > 0 && bh < c.L / 2 + w.L / 2 + 7 && bl < 2.8) { tv = 0; if ((c.honk -= dt) < 0 && bh < c.L + 6) { c.honk = 5 + rnd() * 6; Audio2.horn(cx, cz); } } }
     for (const o of cars) { if (o === c || o.wreck || o.ax !== c.ax || o.line !== c.line || o.dir !== c.dir) continue; const gp = (o.s - c.s) * c.dir; const need = (c.L + o.L) / 2 + 2.5; if (gp > 0 && gp < need + 4) tv = Math.min(tv, gp < need ? 0 : o.v); }
     // traffic lights: stop before the next intersection on red/amber
@@ -144,7 +142,7 @@ function updWreck(c, dt) {
   }
   // tow truck clears the wreck once it has stopped and nobody is looking
   const far = Math.hypot(c.wx - pl.x, c.wz - pl.z) > 45;
-  if ((c.wt > 14 && far) || c.wt > 40) { c.wreck = 0; c.v = 0; c.s = (c.s + EXT * .5) % (EXT + 200); c.dmg = 0; }
+  if ((c.wt > 14 && far) || c.wt > 40) { c.wreck = 0; c.v = 0; c.lat = 0; c.yaw = 0; c.s = (c.s + EXT * .5) % (EXT + 200); c.dmg = 0; }
 }
 function crashFx(x, z, k) {
   k = clamp(k, .1, 1); const d = Math.hypot(x - pl.x, z - pl.z);
@@ -160,7 +158,7 @@ const pl = { x: 16, z: 37.5, y: 0, h: 0, v: 0, steer: 0, lean: 0, odo: 0, thr: 0
 function vehStats() {
   const v = VEH(G.veh), u = G.upg[G.veh] || {};
   const dm = Math.max(0, ((G.dmg && G.dmg[G.veh]) || 0) - 50) / 200;
-  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)) * (1 - dm), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
+  return { ...v, top: v.top * (1 + .07 * (u.engine || 0)) * (1 - dm), acc: v.acc * (1 + .1 * (u.accel || 0)), steer: v.steer * (1 + .06 * (u.handling || 0)) * (G.settings.sens || 1), brake: 11 * (v.kind === 'four' ? (v.id === 'truck' ? .55 : .75) : 1) * (1 + .1 * (u.brakes || 0)), boostCap: 1 + .35 * (u.battery || 0) };
 }
 function walkable(x, z) {
   const dx = Math.abs(x - Math.round(x / S) * S), dz = Math.abs(z - Math.round(z / S) * S);
@@ -271,7 +269,7 @@ function crash(k, what, cx, cz) {
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
   if (!pl.rental && !FOOT.on) G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
-  if (navigator.vibrate) try { navigator.vibrate(40 + k * 120); } catch (e) { }
+  buzz(40 + k * 120);
 }
 
 // ---------------- plane / flight ----------------

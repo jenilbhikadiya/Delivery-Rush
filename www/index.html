@@ -23,6 +23,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #obj{font:900 14px Inter,sans-serif;letter-spacing:.5px;text-shadow:0 2px 6px rgba(0,0,0,.8);text-transform:uppercase;padding:0 110px}
 #timer{display:inline-block;margin-top:6px;padding:3px 14px;border-radius:20px;background:rgba(20,24,32,.55);border:1px solid rgba(255,255,255,.25);font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #timer.low{background:rgba(200,40,40,.75)}
+#nav{display:none;align-items:center;gap:7px;margin-top:6px;padding:5px 14px 5px 9px;border-radius:20px;background:rgba(26,109,255,.88);font:800 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
+#nav.warn{background:rgba(232,87,42,.92)}#navA{transition:transform .2s}
+#timer{margin-right:6px;vertical-align:top}
 #dist{margin-top:5px;font:600 12px Inter,sans-serif;text-shadow:0 1px 4px #000;opacity:.95}
 #wallet{position:absolute;top:calc(84px + var(--st));left:calc(10px + var(--sl));display:flex;flex-direction:column;gap:5px}
 .pill{background:rgba(20,24,32,.6);border-radius:14px;padding:4px 10px;font:800 15px Inter,sans-serif;width:max-content;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -32,7 +35,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #rankT{font:700 11px Inter}
 .xp{width:90px;height:4px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden;margin-top:3px}.xp i{display:block;height:100%;background:#ffc531;width:0}
 #cityName{font:600 10px Inter;opacity:.8}
-#ctr{position:absolute;top:calc(206px + var(--st));left:calc(10px + var(--sl));font:600 10px Inter,sans-serif;line-height:1.55;text-shadow:0 1px 4px #000;opacity:.85;max-width:180px}
+#ctr{position:absolute;top:calc(214px + var(--st));left:calc(10px + var(--sl));font:600 11px Inter,sans-serif;line-height:1.4;max-width:180px;background:rgba(20,24,32,.6);border-radius:12px;padding:6px 10px}
+#ctr small{display:block;font:800 9px Inter,sans-serif;letter-spacing:1px;opacity:.7}#ctr .xp{width:100%;margin-top:4px}
 #ctr b{color:#ffd75e}
 #mini{position:absolute;top:calc(80px + var(--st));right:calc(10px + var(--sr));width:96px;height:96px;border-radius:50%;border:2px solid rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.5)}
 #btnCam,#btnMenu{position:absolute;right:calc(14px + var(--sr));width:40px;height:40px;border-radius:50%;border:0;background:rgba(20,24,32,.6);color:#fff;font:800 15px Inter,sans-serif;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -50,6 +54,25 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #accept,#skip{height:46px;border:0;border-radius:12px;font:900 15px Inter,sans-serif;letter-spacing:1px}
 #accept{flex:1;background:#13a35a;color:#fff}#skip{width:90px;background:#eceef2;color:#555}
 .tbar{height:4px;background:#eee;border-radius:2px;margin-top:8px;overflow:hidden}.tbar i{display:block;height:100%;background:#e8572a;width:100%}
+#receipt{position:absolute;left:calc(14px + var(--sl));right:calc(14px + var(--sr));bottom:calc(168px + var(--sb));max-width:380px;margin:0 auto;background:#fff;color:#111;border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);opacity:0;visibility:hidden;transform:translateY(24px) scale(.97);transition:opacity .22s,transform .22s,visibility .22s}
+#receipt.show{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+#receipt .rt{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}#receipt small{display:block;font:600 12px Inter,sans-serif;color:#666;margin-top:3px}
+#rcStars{font:400 22px Inter,sans-serif;color:#f0a500;letter-spacing:2px;line-height:1}#receipt .ra{text-align:right}#rcTotal{font:900 24px Inter,sans-serif;color:#13a35a;line-height:1}
+#rcLines{margin-top:10px;border-top:1px dashed #d5d8de;padding-top:8px;display:grid;gap:3px}#rcLines div{display:flex;justify-content:space-between;font:600 13px Inter,sans-serif;color:#555}#rcLines b{color:#111}
+#coach{position:absolute;left:calc(16px + var(--sl));right:calc(16px + var(--sr));bottom:calc(176px + var(--sb));max-width:400px;margin:0 auto;display:flex;align-items:center;gap:8px;background:rgba(14,16,22,.92);border:2px solid #ffc531;border-radius:16px;padding:10px 6px 10px 14px;font:600 14px/1.4 Inter,sans-serif;opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
+#coach.show{opacity:1;visibility:visible}#coach.up{bottom:calc(372px + var(--sb))}#coach b{color:#ffc531}#coachT{flex:1}#coachX{width:40px;height:40px;border:0;background:none;color:#aab3c5;font:700 14px Inter,sans-serif;flex:none}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,197,49,.55)}}#accept.pulse{animation:pulse 1.1s infinite}
+#slide{display:none;position:relative;width:158px;height:68px;border-radius:36px;border:2px solid rgba(255,255,255,.55);background:rgba(20,24,32,.4);align-items:center;justify-content:space-between;padding:0 14px;pointer-events:auto;touch-action:none}
+#slide i{font:800 13px Inter,sans-serif;opacity:.7;pointer-events:none}#slideK{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 3px 10px rgba(0,0,0,.4);pointer-events:none}
+.slide #slide{display:flex}.slide #bL,.slide #bR{display:none}
+.mrow{max-width:380px}.mrow button{position:relative}.mrow button.dot:after{content:"";position:absolute;top:-3px;right:-1px;width:13px;height:13px;border-radius:50%;background:#ff4b3e;border:2px solid #fff}
+.note{font:500 13px/1.5 Inter,sans-serif;color:#aab3c5;margin:10px 0}
+.item button.alt{background:#2a2f3b;color:#cfd6e4;padding:9px 10px;font-size:12px}
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 14px}.days div{background:#1b1f29;border:2px solid transparent;border-radius:14px;padding:12px 6px;text-align:center}.days b{display:block;font:900 17px Inter,sans-serif;margin:5px 0}.days small{font:600 11px Inter,sans-serif;color:#9aa3b5}
+.days .got{opacity:.5}.days .now{border-color:#ffc531;background:#2b2715}.days .big{grid-column:1/-1;background:linear-gradient(120deg,#3d3410,#5a2f10)}.days .big b{font-size:24px;color:#ffd75e}
+.wide.go{background:#13a35a!important}
+.wide{width:100%;padding:13px;border-radius:12px;border:0;background:#2a2f3b;color:#fff;font:800 14px Inter,sans-serif}
+#mCancel{padding:10px 16px;border-radius:20px;border:0;background:rgba(150,35,35,.85);color:#fff;font:800 13px Inter,sans-serif}
 #toast{position:absolute;left:0;right:0;top:34%;text-align:center;font:900 32px Inter,sans-serif;text-shadow:0 4px 14px rgba(0,0,0,.6);opacity:0;padding:0 20px}
 #toast small{display:block;font:700 14px Inter,sans-serif;margin-top:4px;color:#ffd75e}
 #prog{position:absolute;left:60px;right:60px;top:52%;text-align:center;opacity:0}
@@ -79,7 +102,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #fps{position:absolute;bottom:calc(4px + var(--sb));left:50%;transform:translateX(-50%);font:600 10px monospace;opacity:.7}
 #tap{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:3px solid #fff;opacity:0}
 #title,#end{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,.05),rgba(0,0,0,.45))}
-body.paused #hud{visibility:hidden}
+body.paused #hud{display:none}
 #title.hide,.hide{opacity:0;pointer-events:none!important;visibility:hidden}
 #end{opacity:0;pointer-events:none}
 #title h1,#end h1{font:900 68px Inter,"Arial Black",sans-serif;line-height:.92;letter-spacing:1px;text-shadow:0 6px 24px rgba(0,0,0,.55);font-style:italic}
@@ -114,7 +137,7 @@ body.paused #hud{visibility:hidden}
 .cred{color:#7a8396;font:500 11px Inter;line-height:1.5}
 #globe{width:100%;aspect-ratio:1;display:block;touch-action:none}
 .cityinfo{background:#1b1f29;border-radius:12px;padding:12px;font:600 13px Inter;line-height:1.6;color:#cfd6e4}.cityinfo b{color:#fff;font-size:16px}
-#snack{position:fixed;left:50%;bottom:calc(36px + var(--sb));transform:translate(-50%,20px);max-width:86vw;padding:11px 18px;border-radius:22px;background:#fff;color:#111;font:700 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:28;text-align:center}#snack.show{opacity:1;transform:translate(-50%,0)}
+#snack{position:fixed;width:max-content;left:50%;bottom:calc(36px + var(--sb));transform:translate(-50%,20px);max-width:86vw;padding:11px 18px;border-radius:22px;background:#fff;color:#111;font:700 13px Inter,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.5);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:28;text-align:center}#snack.show{opacity:1;transform:translate(-50%,0)}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px Inter;letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
@@ -142,6 +165,10 @@ body.paused #hud{visibility:hidden}
 #accept,#skip{height:40px}#offer .ico{width:36px;height:36px;font-size:17px}#offer .pay{font-size:19px}
 #toast{top:26%;font-size:26px}
 #prog{left:25%;right:25%;top:56%}
+#nav{margin-top:3px;padding:3px 12px 3px 8px;font-size:13px}
+#receipt{left:calc(160px + var(--sl));right:calc(160px + var(--sr));bottom:calc(10px + var(--sb));padding:10px 14px}
+#coach{left:calc(170px + var(--sl));right:calc(170px + var(--sr));bottom:calc(12px + var(--sb));font-size:13px;padding:6px 4px 6px 12px}#coach.up{bottom:calc(176px + var(--sb))}
+#slide{width:140px;height:64px}.slide #offer,.slide #receipt{left:calc(168px + var(--sl))}
 #joy{width:124px;height:124px;bottom:calc(16px + var(--sb))}
 .onfoot #bE{bottom:calc(30px + var(--sb))}
 #title h1,#end h1{font-size:44px}#title p{margin-top:8px}
@@ -156,11 +183,11 @@ body.paused #hud{visibility:hidden}
 <body>
 <canvas id="c"></canvas>
 <div id="hud">
-  <div id="topbar"><div id="obj">Waiting for orders</div><div id="timer">00:15</div><div id="dist"></div></div>
+  <div id="topbar"><div id="obj">Waiting for orders</div><div id="timer">00:15</div><div id="nav"><svg id="navA" viewBox="0 0 24 24" width="22" height="22"><path d="M12 2l8 9h-5v11H9V11H4z" fill="currentColor"/></svg><span id="navT"></span></div><div id="dist"></div></div>
   <div id="wallet">
     <div class="pill">₹ <span id="cash">0</span></div>
     <div class="pill"><div id="rankbox"><span id="rankN">1</span><div><div id="rankT">Rookie</div><div class="xp"><i id="xpbar"></i></div></div></div></div>
-    <div class="pill small">★ <span id="rating">5.0</span> · <span id="orders">0</span> orders</div>
+    <div class="pill small">★ <span id="rating">5.0</span> · <span id="orders">0 orders</span></div>
     <div id="cityName"></div>
   </div>
   <div id="ctr"></div>
@@ -171,10 +198,12 @@ body.paused #hud{visibility:hidden}
     <div class="row"><div class="ico" id="ofIco">B</div><div><div class="nm" id="ofRest">Restaurant</div><div class="sub" id="ofItems">Items</div></div><div class="pay" id="ofPay">₹0</div></div>
     <div class="meta"><span id="ofPick">Pickup</span><span id="ofDrop">Drop</span><span id="ofKg">kg</span></div>
     <div class="btns"><button id="skip">SKIP</button><button id="accept">ACCEPT</button></div><div class="tbar"><i id="ofBar"></i></div></div>
+  <div id="receipt"><div class="rt"><div><div id="rcStars"></div><small id="rcNote"></small></div><div class="ra"><b id="rcTotal"></b><small id="rcXp"></small></div></div><div id="rcLines"></div></div>
+  <div id="coach"><span id="coachT"></span><button id="coachX" aria-label="Skip the guide">✕</button></div>
   <div id="toast"></div>
   <div id="prog"><div id="progtxt">Picking up order…</div><div class="bar"><i id="progbar"></i></div></div>
   <div id="speedo"><b id="kmh">0</b><span>km/h</span><div class="xp"><i id="boostbar"></i></div><div id="alt"></div><div id="hp"></div></div>
-  <div id="ctrlL"><button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button></div>
+  <div id="ctrlL"><div id="slide"><i>◀</i><div id="slideK"></div><i>▶</i></div><button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button></div>
   <div id="ctrlR"><button class="cb" id="bB">BRAKE</button><button class="cb" id="bG">GAS</button></div>
   <button class="cb" id="bN">⚡</button><button class="cb" id="bH">📯</button>
   <button id="bE"></button><div id="joy"><div id="joyK"></div><small>PUSH TO RUN</small></div>
@@ -183,7 +212,7 @@ body.paused #hud{visibility:hidden}
 </div>
 <div id="title"><h1>DELIVERY<br><em>RUSH</em></h1><p id="tag">A planet-wide delivery career</p>
   <div id="menuBtns"><button id="play">RIDE</button>
-    <div class="mrow"><button id="mGarage">Garage</button><button id="mMap">World Map</button><button id="mCareer">Career</button><button id="mSettings">Settings</button></div></div></div>
+    <div class="mrow"><button id="mDaily">Daily reward</button><button id="mGarage">Garage</button><button id="mDepots">Depots</button><button id="mMap">World Map</button><button id="mCareer">Career</button><button id="mSettings">Settings</button><button id="mHelp">How to play</button></div><button id="mCancel" style="display:none">Cancel order</button></div></div>
 <div id="end"><h1>DELIVERY<br><em>RUSH</em></h1><p>Built entirely in code by Claude</p>
   <div class="stats"><div><b id="eCash">₹0</b>earned</div><div><b id="eTime">0:00</b>delivery time</div><div><b>12</b>cities</div></div>
   <div class="tags"><span>WebGL2 HDR engine</span><span>Soft shadows</span><span>Wet reflections</span><span>Day / night</span><span>6 vehicles</span><span>Endless career</span></div></div>
@@ -199,6 +228,9 @@ body.paused #hud{visibility:hidden}
 <script src="js/props.js"></script>
 <script src="js/humans.js"></script>
 <script src="js/foot.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/music.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
 <script>
