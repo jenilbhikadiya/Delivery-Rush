@@ -1,5 +1,6 @@
 // Plays the real game in headless Chromium and fails on script errors, WebGL errors or broken game flow.
 //   npm i --no-save playwright && npx playwright install chromium && node tests/play.js
+// Runs are repeatable; SEED=2 node tests/play.js plays a different game.
 // The draw loop is replaced by manual stepping, so minutes of play take seconds.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -14,10 +15,11 @@ async function open(query, save, size = [390, 844]) {
   const p = await ctx.newPage(), errors = [];
   p.on('pageerror', e => errors.push(e.stack || String(e)));
   p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !IGNORE.test(m.text())) errors.push(m.text().slice(0, 300)); });
-  await p.addInitScript(s => {
+  await p.addInitScript(([s, seed]) => {
     if (s && !sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('deliveryRush.save.v2', s); } // once, so a reload keeps what the game wrote
-    window.requestAnimationFrame = () => 0;
-  }, save && JSON.stringify(save));
+    let r = seed * 7919 + 1 | 0; Math.random = () => { r = r + 0x6D2B79F5 | 0; let t = Math.imul(r ^ r >>> 15, 1 | r); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    window.requestAnimationFrame = f => { window.nextFrame = f; return 0; };
+  }, [save && JSON.stringify(save), +process.env.SEED || 1]);
   await p.goto(base + '?q=1&' + query);
   await p.waitForFunction(() => window.G && document.getElementById('loading').classList.contains('hide'), null, { timeout: 90000 });
   // ff(seconds): run the game logic without drawing
@@ -27,26 +29,27 @@ async function open(query, save, size = [390, 844]) {
 const ok = (c, m) => { if (!c) throw new Error(m); };
 
 // Drives like a player: follows the route with left/right/gas/brake, avoids traffic and roadworks.
-function drive(secs) {
-  const start = G.orders; let still = 0;
+function drive(secs, want = 0, max = secs) { // drives for secs, then up to max while fewer than `want` deliveries are done
+  const start = G.orders; let still = 0, at = [pl.x, pl.z];
   readInput = () => {
     const r = { thr: 0, brk: 0, st: 0, boost: 0 };
     if (!G.target || (G.state !== 'pickup' && G.state !== 'deliver')) { r.brk = pl.v > .3 ? 1 : 0; return r; }
     let w = G.route[G.wp], d = Math.hypot(w[0] - pl.x, w[1] - pl.z); if (d < 5 && G.route[G.wp + 1]) w = G.route[G.wp + 1];
     const e = wrapA(Math.atan2(w[1] - pl.z, w[0] - pl.x) - pl.h), fx = Math.cos(pl.h), fz = Math.sin(pl.h);
     r.st = Math.abs(e) < .05 ? 0 : Math.sign(e) * (Math.abs(e) < .3 ? .4 : 1);
-    for (const o of PROPS.solids) { const ax = o.x - pl.x, az = o.z - pl.z, ah = ax * fx + az * fz, l = -ax * fz + az * fx; if (ah > -2 && ah < 16 && Math.abs(l) < 2.6) r.st = ah < 0 ? 0 : l >= 0 ? -.6 : .6; }
+    for (const o of PROPS.solids) { const ax = o.x - pl.x, az = o.z - pl.z, ah = ax * fx + az * fz, l = -ax * fz + az * fx; if (ah > 0 && ah < 16 && Math.abs(l) < 2.2) r.st = l >= 0 ? -.6 : .6; }
+    if (still > 8 && still % 12 > 8) return { ...r, brk: 1, st: still % 24 > 12 ? .8 : -.8 }; // stuck: back out
     const left = distLeft(), max = Math.abs(e) > .5 ? 4 : left < 30 ? Math.max(1.2, left * .3) : d < 25 ? 7 : vehStats().top * .8;
     if (pl.v < max) r.thr = 1; else if (pl.v > max + 1) r.brk = 1;
     for (const q of cars) { const [cx, cz] = carPos(q), ax = cx - pl.x, az = cz - pl.z, ah = ax * fx + az * fz, l = Math.abs(-ax * fz + az * fx); if (ah > 0 && ah < 10 + pl.v * .6 && l < 2.1 && pl.v > q.v - 1) { r.thr = 0; r.brk = 1; } }
     return r;
   };
-  for (let s = 0; s < secs * 2; s++) {
+  for (let s = 0; s < secs * 2 || (G.orders - start < want && s < max * 2); s++) {
     ff(.5); if (G.state === 'offer') accept();
     for (const k of ['x', 'z', 'h', 'v']) if (!Number.isFinite(pl[k])) throw new Error('player ' + k + ' is ' + pl[k]);
     if (!Number.isFinite(G.cash) || G.cash < 0) throw new Error('cash is ' + G.cash);
-    still = Math.abs(pl.v) < 1.3 && (G.state === 'pickup' || G.state === 'deliver') ? still + 1 : 0;
-    if (still > 24) { still = 0; const w = G.route[G.wp], d = Math.hypot(w[0] - pl.x, w[1] - pl.z), q = Math.min(1, 14 / d); pl.x += (w[0] - pl.x) * q; pl.z += (w[1] - pl.z) * q; } // squeeze past a blocked spot
+    still = Math.hypot(pl.x - at[0], pl.z - at[1]) < 3 && (G.state === 'pickup' || G.state === 'deliver') ? still + 1 : 0; if (!still) at = [pl.x, pl.z];
+    if (still > 60) { still = 0; const w = G.route[G.wp], d = Math.hypot(w[0] - pl.x, w[1] - pl.z), q = Math.min(1, 14 / d); pl.x += (w[0] - pl.x) * q; pl.z += (w[1] - pl.z) * q; } // half a minute in one place: squeeze past
   }
   return G.orders - start;
 }
@@ -93,6 +96,13 @@ const TESTS = {
     g = await open('', { cash: null, rank: 'x', stats: { dist: null }, owned: 'no', contracts: [{ k: 'zz' }], upg: 3, depots: 7, daily: 'x' });
     ok(await g.p.evaluate(() => G.cash === 500 && G.rank === 1 && G.contracts.length === 3), 'damaged save not repaired'); return g;
   },
+  async 'one broken frame does not stop the game, constant errors restart it'() {
+    const g = await open('', VETERAN); await g.p.click('#play');
+    const r = await g.p.evaluate(() => { const real = step; let n = 0; const run = k => { for (let i = 0; i < k; i++) nextFrame(performance.now() + i * 16); };
+      step = () => { throw new Error('planned'); }; run(1); step = () => n++; run(5); window.old = 1; step = () => { throw new Error('planned'); }; run(60); return n; });
+    ok(r === 5, 'game loop stopped'); await g.p.waitForFunction(() => !window.old && window.G && G.rank === 60, null, { timeout: 60000 });
+    g.errors.splice(0, g.errors.length, ...g.errors.filter(e => !e.includes('planned'))); return g;
+  },
   async 'landscape, night storm, every quality level'() {
     const g = await open('time=night&weather=storm', VETERAN, [844, 390]); await g.p.click('#play');
     for (let q = 0; q < 4; q++) await g.p.evaluate(q => { ff(3); setQuality(q); step(1 / 60); step(1 / 60); }, q); return g;
@@ -102,7 +112,7 @@ for (const c of ['chaipur', 'dunes', 'sakura', 'fjord', 'costa', 'brickton', 'me
   TESTS['drive in ' + c] = async () => {
     const v = { sakura: 'truck', fjord: 'van', brickton: 'cycle', metro: 'moto', nova: 'moto' }[c] || 'scooter', g = await open('city=' + c + '&veh=' + v, VETERAN, [240, 360]);
     await g.p.evaluate(() => { G.owned = G.owned.filter(x => x !== 'plane'); UI.play(); ff(4); step(1 / 60); });
-    const n = await g.p.evaluate(drive, 400); await g.p.evaluate(() => step(1 / 60)); ok(n >= 2, 'only ' + n + ' deliveries'); return g;
+    const n = await g.p.evaluate(`(${drive})(300, 2, 900)`); await g.p.evaluate(() => step(1 / 60)); ok(n >= 2, 'only ' + n + ' deliveries'); return g;
   };
 
 (async () => {

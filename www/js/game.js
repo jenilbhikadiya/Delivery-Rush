@@ -391,6 +391,7 @@ const UI = {
     for (const v of nextV) h += `<div class="item locked"><div><b>${v.name}</b><small>vehicle</small></div><span class="tag">Rank ${v.rank}</span></div>`;
     h += `<div class="sect">Achievements ${G.ach.length}/${ACH.length}</div><div class="achs">` + ACH.map(([id, n]) => `<span class="${G.ach.includes(id) ? 'on' : ''}">${n}</span>`).join('') + '</div>';
     h += `<div class="sect">Credits</div><small class="cred">Engine, city, vehicles, music and sound are generated in code. Built by Claude for jenil.</small>`;
+    h += '<div class="sect">Privacy</div><small class="cred">Your career is saved only on this device. The game has no accounts, ads or tracking and sends nothing about you anywhere.</small>';
     h += `<div class="sect"></div><button id="resetSave" class="danger">Reset career</button>`;
     this.openPanel('Career', h);
     $('panelBody').querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { if (G.cash < swap) return; G.cash -= swap; const i = +b.dataset.swap, n = newContract(); G.contracts[i] = n; save(); this.career(); });
@@ -601,11 +602,22 @@ function boot() {
     let last = performance.now(), hidden = false;
     document.addEventListener('visibilitychange', () => { hidden = document.hidden; if (hidden) { save(); if (Audio2.ctx) Audio2.ctx.suspend(); } else { last = performance.now(); if (Audio2.ctx && G.settings.sound) Audio2.ctx.resume(); } });
     addEventListener('pagehide', save);
-    const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!hidden && !window.GL_LOST) step(dt); requestAnimationFrame(loop); };
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => 0); // ask the browser not to clear the career when space is low
+    let bad = 0; // frames in a row that failed
+    const loop = now => {
+      requestAnimationFrame(loop); // first, so an error in one frame cannot freeze the game
+      const dt = Math.min(.05, (now - last) / 1000); last = now; if (hidden || window.GL_LOST) return;
+      try { step(dt); bad = 0; } catch (e) { console.error(e); if (++bad === 60) recover(); }
+    };
     requestAnimationFrame(loop);
   }
   $('loading').classList.add('hide');
   if (!DEMO && G.mode === 'menu' && dailyReady()) UI.daily();
+}
+// every frame is failing: start again from the saved career, but never in a reload loop
+function recover() {
+  let t = 0; try { t = +sessionStorage.recovered || 0; sessionStorage.recovered = Date.now(); } catch (e) { return; }
+  if (Date.now() - t > 60000) location.reload();
 }
 boot();
 // moments when swapping the vehicle under the player would break the animation or the flight
