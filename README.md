@@ -27,6 +27,9 @@ Food and parcels up to 15 kg can be carried to the door on foot for a +12% doors
 | `props.js` | Roadworks, parked cars, speed pads, coins, cows |
 | `humans.js` | Skinned human characters (13-bone skeleton, GPU skinning, IK rider), pedestrians, restaurant staff, diners, customers |
 | `foot.js` | On-foot mode: walk/run with a joystick, walk up to any parked ride (your own, share scooters/cycles, share cars), hop on/climb in with a blended mount animation, hop off; doorstep deliveries |
+| `guide.js` | First-ride coach, turn-by-turn arrow, slide steering, delivery receipt, order cancel, help panel, vibration |
+| `economy.js` | Daily reward ladder, city depots (pay bonus and offline income) |
+| `music.js` | Generated background music |
 | `render.js` | Render passes, quality tiers, dynamic resolution, camera |
 | `audio.js` | Synthesized engine, rain, thunder, horns and UI sounds |
 | `game.js` | Career, orders, contracts, garage, world map, HUD, input, main loop, `?demo=1` |

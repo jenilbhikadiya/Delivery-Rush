@@ -78,9 +78,11 @@ function sidePoint(x, z, h, kind, id) {
   }
   return [x - Math.sin(h) * d, z + Math.cos(h) * d, 1];
 }
+// air cargo is loaded straight into the plane, so any vehicle can ride to the airport for it
+const tooHeavyFor = v => !!G.order && G.order.type !== 'air' && G.order.kg > v.maxKg;
 function tryEnter(o) {
   const r = o.ride, v = VEH(r.id), fee = rideFee(r);
-  if (G.order && G.order.kg > v.maxKg) { toast('TOO HEAVY<small>This order needs something bigger than a ' + v.name + '</small>'); return; }
+  if (tooHeavyFor(v)) { toast('TOO HEAVY<small>This order needs something bigger than a ' + v.name + '</small>'); return; }
   if (fee && G.cash < fee) { toast('NOT ENOUGH CASH<small>' + rideName(r) + ' costs ' + money(fee) + '</small>'); return; }
   const sp = sidePoint(o.x, o.z, o.h, v.kind, r.id);
   FOOT.ent = o; FOOT.tgt = sp; FOOT.side = sp[2]; FOOT.phase = 'approach'; FOOT.t = 0;
