@@ -455,7 +455,7 @@ const UI = {
     else if (!un) h += `<span class="tag">Unlocks at rank ${c.rank}</span>`;
     else if (G.mode === 'flight') h += '<span class="tag">Land first</span>';
     else { if (G.owned.includes('plane')) h += `<button id="flyBtn">Fly your plane</button> `; h += `<button id="tkBtn" ${G.cash < ticket ? 'disabled' : ''}>Ticket ${money(ticket)}</button>`; }
-    $('cityInfo').innerHTML = h;
+    $('cityInfo').innerHTML = h; $('cityInfo').scrollIntoView({ block: 'nearest' }); // the buttons would be below the fold in landscape
     if ($('flyBtn')) $('flyBtn').onclick = () => { if (G.order) { this.snack('Finish your order first.'); return; } this.closePanel(); this.enterCity(1); fade(() => startFlight(c, null)); };
     if ($('tkBtn')) $('tkBtn').onclick = () => { if (G.order) { this.snack('Finish your order first.'); return; } if (G.cash < ticket) return; G.cash -= ticket; this.closePanel(); this.enterCity(1); fade(() => { loadCity(c.id); toast('WELCOME TO ' + c.name.toUpperCase() + '<small>' + c.country + '</small>'); }); };
   },
