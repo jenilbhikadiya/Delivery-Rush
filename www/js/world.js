@@ -437,7 +437,7 @@ function buildSigns(rests, def) {
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(r.name.toUpperCase(), ox + 256, oy + 68);
   });
   // airport sign row
-  x.fillStyle = '#123'; x.fillRect(0, 512, 1024, 128); x.fillStyle = '#fff'; x.font = '900 64px Inter,sans-serif'; x.textAlign = 'center'; x.fillText(def.name.toUpperCase() + ' AIRPORT', 512, 580);
+  x.fillStyle = '#123'; x.fillRect(0, 512, 1024, 128); x.fillStyle = '#fff'; x.font = '900 64px Inter,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(def.name.toUpperCase() + ' AIRPORT', 512, 580);
   if (!CITY.signs) {
     CITY.signs = gl.createTexture();
   }

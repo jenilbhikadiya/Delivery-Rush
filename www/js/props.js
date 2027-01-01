@@ -94,7 +94,7 @@ function updProps(dt) {
     }
     if (Math.hypot(c.x - pl.x, c.z - pl.z) < r + .35 && (spd > 1 || (onFoot && FOOT.v > 1))) {
       c.hit = 30; const k = spd * .8; c.vx = Math.cos(pl.h) * k + (rnd() - .5) * 3; c.vz = Math.sin(pl.h) * k + (rnd() - .5) * 3; c.vy = 3 + spd * .3;
-      pl.v *= .9; if (G.order) G.order.fresh = Math.max(0, G.order.fresh - 1.5); Audio2.noiseHit(Audio2.ctx ? Audio2.ctx.currentTime : 0, 1500, .2, .15, 'bandpass'); G.stats.cones = (G.stats.cones || 0) + 1;
+      pl.v *= .9; hurtOrder(1.5); Audio2.noiseHit(Audio2.ctx ? Audio2.ctx.currentTime : 0, 1500, .2, .15, 'bandpass'); G.stats.cones = (G.stats.cones || 0) + 1;
     }
   }
   for (const p of PROPS.pads) {

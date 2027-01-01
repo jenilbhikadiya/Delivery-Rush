@@ -83,6 +83,12 @@ const TESTS = {
     }
     return g;
   },
+  async 'crashes spoil only an order that is on board'() {
+    const g = await open('time=noon', { ...VETERAN, owned: ['scooter'] }); await g.p.click('#play');
+    const r = await g.p.evaluate(() => { ff(4); G.order = null; G.state = 'idle'; startOffer(); accept(); crash(1, 'car'); fallOff(0, 5); const a = G.order.fresh; ff(4); G.timer = 99;
+      pl.x = G.target[0]; pl.z = G.target[1]; pl.v = 0; for (let i = 0; i < 20 && G.state !== 'deliver'; i++) ff(.5); crash(1, 'car'); return [a, G.state, G.order.fresh]; });
+    ok(r[0] === 100 && r[1] === 'deliver' && r[2] < 90, r.join()); return g;
+  },
   async 'fly to another city'() {
     const g = await open('time=noon', VETERAN); await g.p.click('#play');
     await g.p.evaluate(() => { ff(4); G.offer = null; G.state = 'idle'; startFlight(CITIES[3], null); G.auto = true; ff(3); step(1 / 60); ff(200); G.auto = false; step(1 / 60); });

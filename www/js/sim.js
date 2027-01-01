@@ -252,8 +252,8 @@ function updPlayer(dt) {
 function fallOff(dir, sp) {
   if (pl.fallen > 0) return;
   pl.fallen = 2.8; pl.fallDir = dir; pl.fallV = Math.max(sp, 3); pl.fallSide = rnd() < .5 ? -1 : 1; pl.v = 0;
-  toast('WIPEOUT!<small>Order damaged · bike needs repair</small>');
-  if (G.order) G.order.fresh = Math.max(0, G.order.fresh - 25);
+  toast('WIPEOUT!<small>' + (carrying() ? 'Order damaged' : 'Nothing on board was hurt') + (pl.rental ? '' : ' · bike needs repair') + '</small>');
+  hurtOrder(25);
 }
 function updFallen(dt) {
   pl.fallen -= dt; const k = Math.max(0, pl.fallV);
@@ -266,7 +266,7 @@ function updFallen(dt) {
 function crash(k, what, cx, cz) {
   G.close = 0; pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
   Audio2.crash(k);
-  if (G.order) G.order.fresh = Math.max(0, G.order.fresh - k * (G.order.fragile ? 45 : 18));
+  hurtOrder(k * (G.order && G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
   if (!pl.rental && !FOOT.on) G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));

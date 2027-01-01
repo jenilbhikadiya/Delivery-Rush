@@ -137,6 +137,9 @@ function accept() {
   G.order = G.offer; G.offer = null; G.state = 'pickup'; G.timer = G.order.pickT; setLeg(G.order.from); G.deliveryStart = G.t; ev('accept');
 }
 function skipOffer() { if (G.state !== 'offer') return; Audio2.click(); G.offer = null; G.state = 'idle'; G.nextOffer = G.t + 2; }
+// damage to the goods counts only once they are on board
+const carrying = () => !!G.order && (G.state === 'deliver' || G.state === 'dropping');
+function hurtOrder(n) { if (carrying()) G.order.fresh = Math.max(0, G.order.fresh - n); }
 // toast() shows at once; toastLater() waits its turn, so rank-ups, contracts and achievements never cover each other
 const toastQ = [];
 function toast(html) { G.toastT = G.t; $('toast').innerHTML = html; }
@@ -431,7 +434,7 @@ const UI = {
       for (const c of CITIES) {
         const [px, py, pz] = proj(c.lat, c.lon); if (pz < 0) continue; const un = c.rank <= G.rank, here = c.id === G.city;
         x.fillStyle = here ? '#ffc531' : un ? '#4cd964' : '#8a94a6'; x.beginPath(); x.arc(px, py, here ? 11 : 8, 0, 7); x.fill(); x.strokeStyle = sel === c ? '#fff' : 'rgba(0,0,0,.5)'; x.lineWidth = 3; x.stroke();
-        x.fillStyle = '#fff'; x.font = '700 20px Inter,sans-serif'; x.textAlign = 'center'; x.fillText(c.name, px, py - 16);
+        x.fillStyle = '#fff'; x.font = '700 20px Inter,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(c.name, px, py - 16);
       }
       requestAnimationFrame(draw);
     };
@@ -485,15 +488,15 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   x.restore(); x.save(); x.translate(cx, cy); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fill(); x.strokeStyle = '#1a6dff'; x.lineWidth = 2; x.stroke(); x.restore();
 }
 function drawPhone() {
-  const x = phoneT.x, Wd = 240; x.fillStyle = '#0f1115'; x.fillRect(0, 0, Wd, 432); x.fillStyle = '#fff'; x.font = '600 13px Inter'; x.textAlign = 'left';
+  const x = phoneT.x, Wd = 240; x.fillStyle = '#0f1115'; x.fillRect(0, 0, Wd, 432); x.fillStyle = '#fff'; x.font = '600 13px Inter,system-ui,sans-serif'; x.textAlign = 'left';
   const hh = Math.floor(W.tod), mn = Math.floor((W.tod % 1) * 60); x.fillText(String(hh).padStart(2, '0') + ':' + String(mn).padStart(2, '0'), 14, 20); x.textAlign = 'right'; x.fillText('5G ▮▮▮', Wd - 12, 20); x.textAlign = 'left';
   drawMap(x, Wd / 2, 135, Wd / 2 - 8, .9, false);
   const st = G.state, o = G.order || G.offer; x.fillStyle = st === 'pickup' || st === 'picking' ? '#ff8a3d' : st === 'offer' ? '#ffcc00' : '#4cd964'; x.fillRect(0, 262, Wd, 4);
-  x.fillStyle = '#fff'; x.font = '800 19px Inter'; x.fillText({ offer: 'NEW ORDER', pickup: 'PICK UP', picking: 'PICKING UP…', deliver: 'DELIVER', dropping: 'HANDING OVER…', done: 'DELIVERED ✓', idle: 'ONLINE' }[st] || '', 14, 295);
-  x.font = '600 14px Inter'; x.fillStyle = '#aab3c5'; x.fillText(o ? (st === 'deliver' || st === 'dropping' ? o.dropName : o.rest.name) : CITY.def.name, 14, 320);
-  if (G.target && (st === 'pickup' || st === 'deliver')) { x.fillStyle = '#fff'; x.font = '900 34px Inter'; x.fillText(Math.round(distLeft()) + ' m', 14, 368); }
-  else { x.fillStyle = '#4cd964'; x.font = '900 34px Inter'; x.fillText(o ? money(o.pay) : money(G.cash), 14, 368); }
-  x.fillStyle = '#aab3c5'; x.font = '600 13px Inter'; x.fillText(o ? o.rest.items.slice(0, 30) : 'Rank ' + G.rank + ' · ' + rankTitle(G.rank), 14, 398); phoneT.up();
+  x.fillStyle = '#fff'; x.font = '800 19px Inter,system-ui,sans-serif'; x.fillText({ offer: 'NEW ORDER', pickup: 'PICK UP', picking: 'PICKING UP…', deliver: 'DELIVER', dropping: 'HANDING OVER…', done: 'DELIVERED ✓', idle: 'ONLINE' }[st] || '', 14, 295);
+  x.font = '600 14px Inter,system-ui,sans-serif'; x.fillStyle = '#aab3c5'; x.fillText(o ? (st === 'deliver' || st === 'dropping' ? o.dropName : o.rest.name) : CITY.def.name, 14, 320);
+  if (G.target && (st === 'pickup' || st === 'deliver')) { x.fillStyle = '#fff'; x.font = '900 34px Inter,system-ui,sans-serif'; x.fillText(Math.round(distLeft()) + ' m', 14, 368); }
+  else { x.fillStyle = '#4cd964'; x.font = '900 34px Inter,system-ui,sans-serif'; x.fillText(o ? money(o.pay) : money(G.cash), 14, 368); }
+  x.fillStyle = '#aab3c5'; x.font = '600 13px Inter,system-ui,sans-serif'; x.fillText(o ? o.rest.items.slice(0, 30) : 'Rank ' + G.rank + ' · ' + rankTitle(G.rank), 14, 398); phoneT.up();
 }
 let hudCache = {};
 const setT = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } };
@@ -502,7 +505,7 @@ function hud() {
   document.body.classList.toggle('flying', fl);
   setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: FOOT.on ? 'On foot · waiting for orders' : 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
   const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
-  setT('dist', fl ? (FL.landing ? '' : FL.hoop + '/' + FL.route.length + ' rings passed') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  setT('dist', fl ? (FL.landing ? '' : FL.hoop + '/' + FL.route.length + ' rings passed') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? (G.order.type === 'food' ? ' · fresh ' : ' · condition ') + Math.round(G.order.fresh) + '%' : '') : '');
   guideHud();
   if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
   setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
