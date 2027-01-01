@@ -15,8 +15,11 @@ adb shell am start -W -n $PKG/.MainActivity
 sleep 45; shot a1_menu
 read -r W H < <(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | tr 'x' ' ')
 adb shell input tap $((W / 2)) $((H * 58 / 100)); sleep 40; shot a2_after_ride_tap
+adb forward tcp:9222 "localabstract:webview_devtools_remote_$(adb shell pidof $PKG | tr -d '\r')"
+DRAWN=0; node .github/smoke/inspect.js || DRAWN=1
 adb shell input keyevent KEYCODE_BACK; sleep 12; shot a3_after_back
 adb shell pidof $PKG
 adb shell dumpsys activity activities | grep -m1 -E 'ResumedActivity' || true
 adb logcat -d | grep -E "FATAL EXCEPTION|chromium.*(Uncaught|ERROR:CONSOLE)|Render process.*(crash|gone)" | tee bad.txt | head -40 || true
 if [ -s bad.txt ]; then echo "Errors in logcat"; exit 1; fi
+if [ "$DRAWN" != 0 ]; then echo "The picture is wrong, see above"; exit 1; fi
