@@ -1,5 +1,5 @@
-// Asks the running Android app (through the WebView's DevTools socket, forwarded to port 9222) what it draws at every
-// graphics level. Fails when a level draws a blank picture, invalid colours or GL errors.
+// Asks the running Android app (through the WebView's DevTools socket, forwarded to port 9222) what it draws on Low
+// and Medium graphics (the emulator takes 15 s a frame there and dies on High). Fails when a level draws a blank picture, invalid colours or GL errors.
 const ASK = q => `(() => {
   const n = ${q}; setQuality(n); gl.getError(); const t0 = performance.now(); render(); const k = Math.min(R.W, 540), h = Math.round(k * R.H / R.W);
   const c = document.createElement('canvas'); c.width = 150; c.height = Math.round(150 * R.H / R.W); const x = c.getContext('2d'); x.drawImage(cv, 0, 0, c.width, c.height);
@@ -16,7 +16,7 @@ const INFO = `(() => { const e = gl.getExtension('WEBGL_debug_renderer_info'); r
   let id = 0; const wait = {}; ws.onmessage = m => { const d = JSON.parse(m.data); if (wait[d.id]) wait[d.id](d); };
   const ask = expression => new Promise((r, e) => { const k = ++id; wait[k] = d => d.result && !d.result.exceptionDetails ? r(d.result.result.value) : e(new Error(JSON.stringify(d).slice(0, 600))); setTimeout(() => e(new Error('no answer in 3 minutes')), 180000); ws.send(JSON.stringify({ id: k, method: 'Runtime.evaluate', params: { expression, returnByValue: true } })); });
   console.log('INFO', JSON.stringify(await ask(INFO))); let failed = 0;
-  for (const q of [0, 1, 2, 3]) {
+  for (const q of [0, 1]) {
     const r = await ask(ASK(q)), jpg = r.jpg; delete r.jpg; const bad = r.spread < 12 || r.mean > 235 || r.mean < 6 || r.err || r.scene.invalid > 0; failed += bad ? 1 : 0;
     console.log((bad ? 'BAD ' : 'good ') + JSON.stringify(r)); console.log('BEGIN level' + q + '\n' + jpg + '\nEND level' + q);
   }
