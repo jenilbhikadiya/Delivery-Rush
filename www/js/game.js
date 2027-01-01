@@ -86,6 +86,7 @@ function makeOffer() {
   else if (vs.maxKg >= 15 && r < .35) type = 'parcel';
   const o = { type, fresh: 100, express: G.rank >= 5 && rnd() < .22, fragile: G.rank >= 10 && rnd() < .15, cust: pick(CUSTOMERS) };
   if (type === 'air') {
+    o.express = o.fragile = false;
     const opts = unlockedCities().filter(c => c.id !== G.city); const to = pick(opts);
     o.to = to; o.kg = 2000 + ((rnd() * 18) | 0) * 1000; o.from = CITY.airport.pickup; o.rest = { name: CITY.def.name + ' Air Cargo', items: (o.kg / 1000) + ' t cargo → ' + to.name };
     const km = geoDist(def, to); o.pay = Math.round((2500 + km * 1.4) * rankMult()); o.xp = Math.round(300 + km * .05);
@@ -119,17 +120,26 @@ function startOffer() {
   G.offer = makeOffer(); G.state = 'offer'; G.offerT = G.t; G.timer = 15; ev('offer'); Audio2.offer();
   UI.showOffer(G.offer); buzz([20, 60, 20]);
 }
-// Players do not follow the planned waypoints exactly (the autopilot does), so keep the route starting from where they are.
+// Follow the player along the planned route: tick off waypoints as they are reached and plan again only after
+// leaving the route. (Planning from scratch all the time makes the directions flip at every junction.)
+function segDist(p, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz || 1, t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l, 0, 1); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t); }
 function reroute(dt) {
-  G.rerouteT = (G.rerouteT || 0) - dt; if (G.auto || !G.target || G.rerouteT > 0) return;
-  G.rerouteT = .4; G.route = plan(pl.x, pl.z, G.target[0], G.target[1]); G.wp = 0;
+  if (G.auto || !G.target || !G.route.length) return;
+  const me = [pl.x, pl.z], r = G.route, at = k => k < 0 ? G.routeFrom || me : r[k];
+  while (G.wp < r.length - 1 && (Math.hypot(r[G.wp][0] - me[0], r[G.wp][1] - me[1]) < 8 || segDist(me, r[G.wp], r[G.wp + 1]) < 4.5)) G.wp++;
+  G.offT = segDist(me, at(G.wp - 1), at(G.wp)) > 13 ? (G.offT || 0) + dt : 0;
+  if (G.offT > .8) { G.offT = 0; planRoute(); }
 }
-function setLeg(tgt) { G.target = tgt; G.route = plan(pl.x, pl.z, tgt[0], tgt[1]); G.wp = 0; G.legStart = G.t; }
+function planRoute() { G.routeFrom = [pl.x, pl.z]; G.route = plan(pl.x, pl.z, G.target[0], G.target[1]); G.wp = 0; }
+function setLeg(tgt) { G.target = tgt; planRoute(); G.offT = 0; G.legStart = G.t; }
 function accept() {
   if (G.state !== 'offer') return; Audio2.click();
   G.order = G.offer; G.offer = null; G.state = 'pickup'; G.timer = G.order.pickT; setLeg(G.order.from); G.deliveryStart = G.t; ev('accept');
 }
 function skipOffer() { if (G.state !== 'offer') return; Audio2.click(); G.offer = null; G.state = 'idle'; G.nextOffer = G.t + 2; }
+// damage to the goods counts only once they are on board
+const carrying = () => !!G.order && (G.state === 'deliver' || G.state === 'dropping');
+function hurtOrder(n) { if (carrying()) G.order.fresh = Math.max(0, G.order.fresh - n); }
 // toast() shows at once; toastLater() waits its turn, so rank-ups, contracts and achievements never cover each other
 const toastQ = [];
 function toast(html) { G.toastT = G.t; $('toast').innerHTML = html; }
@@ -261,17 +271,25 @@ function checkAch() { for (const [id, name, f] of ACH) if (!G.ach.includes(id) &
 // ---------------- input ----------------
 const keys = {};
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') { UI.togglePause(); return; }
+  if (!e.key || UI.paused || G.mode === 'menu') return; // menus are open: do not ride or answer orders behind them
   keys[e.key] = 1; if (e.key === 'c' || e.key === 'C') G.camTPgoal ^= 1; if (e.key === ' ' || e.key === 'Enter') accept(); if (e.key === 'x' || e.key === 'X') skipOffer();
-  if (e.key === 'h' || e.key === 'H') Audio2.playerHorn(); if (e.key === 'Escape') UI.togglePause();
+  if (e.key === 'h' || e.key === 'H') Audio2.playerHorn();
   if (e.key === 'F3') UI.fps = !UI.fps;
 });
-addEventListener('keyup', e => { keys[e.key] = 0; keys[e.key.toLowerCase()] = 0; keys[e.key.toUpperCase()] = 0; });
+addEventListener('keyup', e => { if (!e.key) return; keys[e.key] = 0; keys[e.key.toLowerCase()] = 0; keys[e.key.toUpperCase()] = 0; });
 // losing focus swallows key-up and touch-end events: let go of everything so the bike does not drive off alone
 function releaseInput() { for (const k in keys) keys[k] = 0; for (const k in touch) touch[k] = k === 'steer' ? null : 0; if (JOY.id !== null) { JOY.id = null; JOY.x = JOY.y = 0; $('joyK').style.transform = ''; } }
 addEventListener('blur', releaseInput);
 // iOS suspends sound after calls and app switches; any tap brings it back. Also keep Space/Enter from re-pressing the last button.
 addEventListener('pointerdown', () => { if (Audio2.ctx && Audio2.ctx.state !== 'running' && !document.hidden) Audio2.ctx.resume(); }, true);
 addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && e.detail) b.blur(); });
+// Android back button (called by MainActivity): true means the game used it, false sends the app to the background
+window.onAndroidBack = () => {
+  if (!$('panel').classList.contains('hide')) { UI.closePanel(); return true; }
+  if (G.mode === 'menu' || UI.paused) return false;
+  UI.togglePause(); return true;
+};
 const touch = {};
 function bindHold(id, k) {
   const b = $(id); if (!b) return;
@@ -376,6 +394,7 @@ const UI = {
     for (const v of nextV) h += `<div class="item locked"><div><b>${v.name}</b><small>vehicle</small></div><span class="tag">Rank ${v.rank}</span></div>`;
     h += `<div class="sect">Achievements ${G.ach.length}/${ACH.length}</div><div class="achs">` + ACH.map(([id, n]) => `<span class="${G.ach.includes(id) ? 'on' : ''}">${n}</span>`).join('') + '</div>';
     h += `<div class="sect">Credits</div><small class="cred">Engine, city, vehicles, music and sound are generated in code. Built by Claude for jenil.</small>`;
+    h += '<div class="sect">Privacy</div><small class="cred">Your career is saved only on this device. The game has no accounts, ads or tracking and sends nothing about you anywhere.</small>';
     h += `<div class="sect"></div><button id="resetSave" class="danger">Reset career</button>`;
     this.openPanel('Career', h);
     $('panelBody').querySelectorAll('[data-swap]').forEach(b => b.onclick = () => { if (G.cash < swap) return; G.cash -= swap; const i = +b.dataset.swap, n = newContract(); G.contracts[i] = n; save(); this.career(); });
@@ -415,7 +434,7 @@ const UI = {
       for (const c of CITIES) {
         const [px, py, pz] = proj(c.lat, c.lon); if (pz < 0) continue; const un = c.rank <= G.rank, here = c.id === G.city;
         x.fillStyle = here ? '#ffc531' : un ? '#4cd964' : '#8a94a6'; x.beginPath(); x.arc(px, py, here ? 11 : 8, 0, 7); x.fill(); x.strokeStyle = sel === c ? '#fff' : 'rgba(0,0,0,.5)'; x.lineWidth = 3; x.stroke();
-        x.fillStyle = '#fff'; x.font = '700 20px Inter,sans-serif'; x.textAlign = 'center'; x.fillText(c.name, px, py - 16);
+        x.fillStyle = '#fff'; x.font = '700 20px Inter,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText(c.name, px, py - 16);
       }
       requestAnimationFrame(draw);
     };
@@ -436,7 +455,7 @@ const UI = {
     else if (!un) h += `<span class="tag">Unlocks at rank ${c.rank}</span>`;
     else if (G.mode === 'flight') h += '<span class="tag">Land first</span>';
     else { if (G.owned.includes('plane')) h += `<button id="flyBtn">Fly your plane</button> `; h += `<button id="tkBtn" ${G.cash < ticket ? 'disabled' : ''}>Ticket ${money(ticket)}</button>`; }
-    $('cityInfo').innerHTML = h;
+    $('cityInfo').innerHTML = h; $('cityInfo').scrollIntoView({ block: 'nearest' }); // the buttons would be below the fold in landscape
     if ($('flyBtn')) $('flyBtn').onclick = () => { if (G.order) { this.snack('Finish your order first.'); return; } this.closePanel(); this.enterCity(1); fade(() => startFlight(c, null)); };
     if ($('tkBtn')) $('tkBtn').onclick = () => { if (G.order) { this.snack('Finish your order first.'); return; } if (G.cash < ticket) return; G.cash -= ticket; this.closePanel(); this.enterCity(1); fade(() => { loadCity(c.id); toast('WELCOME TO ' + c.name.toUpperCase() + '<small>' + c.country + '</small>'); }); };
   },
@@ -459,7 +478,9 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   x.fillStyle = '#4a4f5c'; x.fillRect(EXT / 2 - 170, -170, 340, 166);
   for (const b of CITY.blocks) { x.fillStyle = b.park ? '#3f7046' : '#2f3644'; x.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0); }
   if (G.target && (G.state === 'pickup' || G.state === 'deliver')) { x.strokeStyle = '#36c5ff'; x.lineWidth = 5 / sc; x.lineJoin = 'round'; x.beginPath(); x.moveTo(pl.x, pl.z); for (let k = G.wp; k < G.route.length; k++) x.lineTo(G.route[k][0], G.route[k][1]); x.stroke(); }
-  const pin = (p, c) => { x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
+  const pin = (p, c) => { // destinations beyond the map edge stay visible on its rim
+    const dx = p[0] - pl.x, dz = p[1] - pl.z, d = Math.hypot(dx, dz), m = (Rr - 10) / sc; if (d > m) p = [pl.x + dx / d * m, pl.z + dz / d * m];
+    x.fillStyle = c; x.beginPath(); x.arc(p[0], p[1], 7 / sc, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 2 / sc; x.stroke(); };
   for (const r of CITY.rests) { x.fillStyle = 'rgba(255,138,61,.6)'; x.beginPath(); x.arc(r.target[0], r.target[1], 3.5 / sc, 0, 7); x.fill(); }
   footMapPins(x, sc);
   const o = G.order || G.offer;
@@ -467,15 +488,15 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   x.restore(); x.save(); x.translate(cx, cy); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fill(); x.strokeStyle = '#1a6dff'; x.lineWidth = 2; x.stroke(); x.restore();
 }
 function drawPhone() {
-  const x = phoneT.x, Wd = 240; x.fillStyle = '#0f1115'; x.fillRect(0, 0, Wd, 432); x.fillStyle = '#fff'; x.font = '600 13px Inter'; x.textAlign = 'left';
+  const x = phoneT.x, Wd = 240; x.fillStyle = '#0f1115'; x.fillRect(0, 0, Wd, 432); x.fillStyle = '#fff'; x.font = '600 13px Inter,system-ui,sans-serif'; x.textAlign = 'left';
   const hh = Math.floor(W.tod), mn = Math.floor((W.tod % 1) * 60); x.fillText(String(hh).padStart(2, '0') + ':' + String(mn).padStart(2, '0'), 14, 20); x.textAlign = 'right'; x.fillText('5G ▮▮▮', Wd - 12, 20); x.textAlign = 'left';
   drawMap(x, Wd / 2, 135, Wd / 2 - 8, .9, false);
   const st = G.state, o = G.order || G.offer; x.fillStyle = st === 'pickup' || st === 'picking' ? '#ff8a3d' : st === 'offer' ? '#ffcc00' : '#4cd964'; x.fillRect(0, 262, Wd, 4);
-  x.fillStyle = '#fff'; x.font = '800 19px Inter'; x.fillText({ offer: 'NEW ORDER', pickup: 'PICK UP', picking: 'PICKING UP…', deliver: 'DELIVER', dropping: 'HANDING OVER…', done: 'DELIVERED ✓', idle: 'ONLINE' }[st] || '', 14, 295);
-  x.font = '600 14px Inter'; x.fillStyle = '#aab3c5'; x.fillText(o ? (st === 'deliver' || st === 'dropping' ? o.dropName : o.rest.name) : CITY.def.name, 14, 320);
-  if (G.target && (st === 'pickup' || st === 'deliver')) { x.fillStyle = '#fff'; x.font = '900 34px Inter'; x.fillText(Math.round(distLeft()) + ' m', 14, 368); }
-  else { x.fillStyle = '#4cd964'; x.font = '900 34px Inter'; x.fillText(o ? money(o.pay) : money(G.cash), 14, 368); }
-  x.fillStyle = '#aab3c5'; x.font = '600 13px Inter'; x.fillText(o ? o.rest.items.slice(0, 30) : 'Rank ' + G.rank + ' · ' + rankTitle(G.rank), 14, 398); phoneT.up();
+  x.fillStyle = '#fff'; x.font = '800 19px Inter,system-ui,sans-serif'; x.fillText({ offer: 'NEW ORDER', pickup: 'PICK UP', picking: 'PICKING UP…', deliver: 'DELIVER', dropping: 'HANDING OVER…', done: 'DELIVERED ✓', idle: 'ONLINE' }[st] || '', 14, 295);
+  x.font = '600 14px Inter,system-ui,sans-serif'; x.fillStyle = '#aab3c5'; x.fillText(o ? (st === 'deliver' || st === 'dropping' ? o.dropName : o.rest.name) : CITY.def.name, 14, 320);
+  if (G.target && (st === 'pickup' || st === 'deliver')) { x.fillStyle = '#fff'; x.font = '900 34px Inter,system-ui,sans-serif'; x.fillText(Math.round(distLeft()) + ' m', 14, 368); }
+  else { x.fillStyle = '#4cd964'; x.font = '900 34px Inter,system-ui,sans-serif'; x.fillText(o ? money(o.pay) : money(G.cash), 14, 368); }
+  x.fillStyle = '#aab3c5'; x.font = '600 13px Inter,system-ui,sans-serif'; x.fillText(o ? o.rest.items.slice(0, 30) : 'Rank ' + G.rank + ' · ' + rankTitle(G.rank), 14, 398); phoneT.up();
 }
 let hudCache = {};
 const setT = (id, v) => { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } };
@@ -484,7 +505,7 @@ function hud() {
   document.body.classList.toggle('flying', fl);
   setT('obj', fl ? (FL.landing ? 'Landing at ' + FL.to.name : 'Fly to ' + FL.to.name) : { offer: 'New order', pickup: 'Pick up from ' + (G.order ? G.order.rest.name : ''), picking: 'Loading order', deliver: 'Deliver to ' + (G.order ? G.order.cust : ''), dropping: 'Handing over', done: 'Order delivered!', idle: FOOT.on ? 'On foot · waiting for orders' : 'Waiting for orders…', boarding: 'Boarding plane' }[st] || '');
   const showT = !fl && (st === 'pickup' || st === 'deliver' || st === 'offer'); $('timer').style.visibility = showT ? 'visible' : 'hidden'; setT('timer', mm(G.timer)); $('timer').className = G.timer < 10 && showT ? 'low' : '';
-  setT('dist', fl ? (FL.route[FL.hoop] ? 'Ring ' + (FL.hoop + 1) + '/' + FL.route.length + ' · ' + Math.round(Math.hypot(FL.route[FL.hoop][0] - pl.x, FL.route[FL.hoop][2] - pl.z)) + ' m' : Math.round(Math.hypot(FL.dest[0] - pl.x, FL.dest[2] - pl.z)) + ' m to runway') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? ' · fresh ' + Math.round(G.order.fresh) + '%' : '') : '');
+  setT('dist', fl ? (FL.landing ? '' : FL.hoop + '/' + FL.route.length + ' rings passed') : (st === 'pickup' || st === 'deliver') ? Math.round(distLeft()) + ' m to go' + (G.order && G.order.fresh < 99 ? (G.order.type === 'food' ? ' · fresh ' : ' · condition ') + Math.round(G.order.fresh) + '%' : '') : '');
   guideHud();
   if (G.cashShownFrom !== undefined && G.doneAt && G.t - G.doneAt < 1.2) setT('cash', fmt(lerp(G.cashShownFrom, G.cash, sstep((G.t - G.doneAt) / 1)))); else setT('cash', fmt(G.cash));
   setT('rankN', G.rank); setT('rankT', rankTitle(G.rank)); $('xpbar').style.width = (G.xp / xpNeed(G.rank) * 100).toFixed(1) + '%';
@@ -502,7 +523,7 @@ function hud() {
   if (hudCache.ctr !== ctr) { hudCache.ctr = ctr; $('ctr').innerHTML = ctr; $('ctr').style.display = ctr ? '' : 'none'; }
   if (!fl) { mini.clearRect(0, 0, 192, 192); drawMap(mini, 96, 96, 94, .55, true); }
   if ((phoneTick++) % 3 === 0 && !fl && G.camTP < .5) drawPhone(); // the handlebar phone is only visible in first person
-  if (!fl) footHud();
+  footHud();
   if (UI.fps) setT('fps', Math.round(R.fps) + ' fps · ' + R.q.name + ' ' + Math.round(R.scale * 100) + '%'); else setT('fps', '');
 }
 
@@ -584,11 +605,22 @@ function boot() {
     let last = performance.now(), hidden = false;
     document.addEventListener('visibilitychange', () => { hidden = document.hidden; if (hidden) { save(); if (Audio2.ctx) Audio2.ctx.suspend(); } else { last = performance.now(); if (Audio2.ctx && G.settings.sound) Audio2.ctx.resume(); } });
     addEventListener('pagehide', save);
-    const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!hidden && !window.GL_LOST) step(dt); requestAnimationFrame(loop); };
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => 0); // ask the browser not to clear the career when space is low
+    let bad = 0; // frames in a row that failed
+    const loop = now => {
+      requestAnimationFrame(loop); // first, so an error in one frame cannot freeze the game
+      const dt = Math.min(.05, (now - last) / 1000); last = now; if (hidden || window.GL_LOST) return;
+      try { step(dt); bad = 0; } catch (e) { console.error(e); if (++bad === 60) recover(); }
+    };
     requestAnimationFrame(loop);
   }
   $('loading').classList.add('hide');
   if (!DEMO && G.mode === 'menu' && dailyReady()) UI.daily();
+}
+// every frame is failing: start again from the saved career, but never in a reload loop
+function recover() {
+  let t = 0; try { t = +sessionStorage.recovered || 0; sessionStorage.recovered = Date.now(); } catch (e) { return; }
+  if (Date.now() - t > 60000) location.reload();
 }
 boot();
 // moments when swapping the vehicle under the player would break the animation or the flight

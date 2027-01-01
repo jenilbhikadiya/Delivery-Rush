@@ -222,7 +222,8 @@ function updPlayer(dt) {
   const myM = { cycle: 95, scooter: 190, moto: 260, van: 2400, truck: 12000, car: 1300 }[G.veh] || 300;
   for (const c of cars) {
     const [cx, cz, ch] = carPos(c); if (Math.abs(cx - pl.x) > 14 || Math.abs(cz - pl.z) > 14) continue;
-    const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2); if (!hit) continue;
+    const hit = obbHit(pl.x, pl.z, pl.h, myL * .5, myW, cx, cz, ch, c.L / 2, c.Wd / 2);
+    if (!hit) { if (!c.wreck && spd > 9 && G.t > (c.nm || 0) && pl.crashCd < 0 && obbHit(pl.x, pl.z, pl.h, myL * .5, myW + .85, cx, cz, ch, c.L / 2, c.Wd / 2)) { c.nm = G.t + 8; closeCall(); } continue; }
     pl.x += hit[0]; pl.z += hit[1];
     const n = hit[2]; // points from car toward player
     const pvx = Math.cos(pl.h) * pl.v, pvz = Math.sin(pl.h) * pl.v;
@@ -251,8 +252,8 @@ function updPlayer(dt) {
 function fallOff(dir, sp) {
   if (pl.fallen > 0) return;
   pl.fallen = 2.8; pl.fallDir = dir; pl.fallV = Math.max(sp, 3); pl.fallSide = rnd() < .5 ? -1 : 1; pl.v = 0;
-  toast('WIPEOUT!<small>Order damaged · bike needs repair</small>');
-  if (G.order) G.order.fresh = Math.max(0, G.order.fresh - 25);
+  toast('WIPEOUT!<small>' + (carrying() ? 'Order damaged' : 'Nothing on board was hurt') + (pl.rental ? '' : ' · bike needs repair') + '</small>');
+  hurtOrder(25);
 }
 function updFallen(dt) {
   pl.fallen -= dt; const k = Math.max(0, pl.fallV);
@@ -263,9 +264,9 @@ function updFallen(dt) {
   if (pl.fallen <= 0) { pl.fallen = 0; pl.lean = 0; pl.v = 0; G.camTP = G.camTPgoal; toast('BACK ON THE BIKE'); }
 }
 function crash(k, what, cx, cz) {
-  pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
+  G.close = 0; pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
   Audio2.crash(k);
-  if (G.order) G.order.fresh = Math.max(0, G.order.fresh - k * (G.order.fragile ? 45 : 18));
+  hurtOrder(k * (G.order && G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
   if (!pl.rental && !FOOT.on) G.dmg[G.veh] = Math.min(100, (G.dmg[G.veh] || 0) + k * (VEH(G.veh).kind === 'four' ? 14 : 22));
