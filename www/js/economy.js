@@ -71,5 +71,5 @@ const ECON_UI = {
     if ($('collect')) $('collect').onclick = () => { const n = collectDepots(); this.depots(); if (n) this.snack('+' + money(n) + ' collected'); };
     $('panelBody').querySelectorAll('[data-depot]').forEach(b => b.onclick = () => { if (buyDepot(b.dataset.depot)) this.depots(); });
   },
-  badges() { $('mDaily').classList.toggle('dot', dailyReady()); $('mDepots').classList.toggle('dot', depotStored() >= depotTotal() && depotTotal() > 0); }
+  badges() { showGoal(); $('mDaily').classList.toggle('dot', dailyReady()); $('mDepots').classList.toggle('dot', depotStored() >= depotTotal() && depotTotal() > 0); }
 };

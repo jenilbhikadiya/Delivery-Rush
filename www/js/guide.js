@@ -78,8 +78,8 @@ const RECEIPT = {
 // Squeezing past moving traffic at speed pays a little XP; chaining them within a few seconds pays more.
 function closeCall() {
   G.close = G.t - (G.closeT || -99) < 7 ? Math.min(5, (G.close || 0) + 1) : 1; G.closeT = G.t;
-  const xp = 5 * G.close; G.xpGain(xp); G.stats.close = (G.stats.close || 0) + 1; Audio2.ding(1 + G.close * .12); buzz(15);
-  const p = $('pop'); p.textContent = 'Close call' + (G.close > 1 ? ' ×' + G.close : '') + '  +' + xp + ' XP'; p.classList.remove('go'); void p.offsetWidth; p.classList.add('go');
+  bumpContract('close'); const xp = 5 * G.close; G.xpGain(xp); G.stats.close = (G.stats.close || 0) + 1; Audio2.ding(1 + G.close * .12); buzz(15);
+  const tip = styleTip(.03); showPop('Close call' + (G.close > 1 ? ' ×' + G.close : '') + '  +' + (tip ? money(tip) + ' tip' : xp + ' XP'));
 }
 
 // ---------------- cancel an order ----------------
@@ -117,10 +117,13 @@ function helpHtml() {
     + row('1. Accept an order', 'The card shows the pay, the distance and the weight. Skipping costs nothing.')
     + row('2. Pick it up', 'Follow the arrow and the blue line, then stop inside the orange ring.')
     + row('3. Deliver it', 'Stop inside the green ring before the timer runs out. Late orders pay 60%.')
+    + row('Two-stop orders', 'From rank 3 some orders have two customers. Deliver to both; time you save at the first stop counts for the second.')
     + '<div class="sect">Earn more</div>'
     + row('Five stars in a row', 'From the third perfect delivery, each one adds a streak bonus of up to 50%.')
     + row('Ride clean', 'Crashes spoil the food, cost stars and damage your vehicle. Repair it in the Garage.')
-    + row('Close calls', 'Pass moving traffic within arm\'s reach at speed for bonus XP. Chain them for more.')
+    + row('Style tips', 'With an order on board, close calls with moving traffic, speed pads and every 150 m of clean riding add to your tip. A crash drops half of it.')
+    + row('Rush hour', 'Every few minutes new orders pay 50% more for two minutes.')
+    + row('City medals', 'Deliver 10, 50, 150 and 400 orders in a city for a medal, a cash prize and 3% more pay there for good.')
     + row('Rain, night and doorstep', 'Rain pays +20%, night pays +15%, and walking to the door pays +12%.')
     + '<div class="sect">Controls</div>'
     + (TOUCH_UI ? row('Touch', 'GAS, BRAKE (hold to reverse) and steering. ⚡ boosts. ◉ changes the camera. Settings has slide steering.') : '')

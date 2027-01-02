@@ -100,7 +100,7 @@ function updProps(dt) {
   for (const p of PROPS.pads) {
     p.cd -= dt;
     if (p.cd < 0 && !onFoot && Math.abs(p.x - pl.x) < 2.2 && Math.abs(p.z - pl.z) < 2.2) {
-      p.cd = 2; pl.v = Math.min(vehStats().top * 1.5, Math.max(pl.v, 4) + 7); pl.boosting = 1; pl.boost = Math.min(1, pl.boost + .25); Audio2.tone(300, 'sawtooth', Audio2.ctx ? Audio2.ctx.currentTime : 0, .01, .12, .5, 1200);
+      p.cd = 2; { const tip = styleTip(.02); if (tip) showPop('Speed pad  +' + money(tip) + ' tip'); } pl.v = Math.min(vehStats().top * 1.5, Math.max(pl.v, 4) + 7); pl.boosting = 1; pl.boost = Math.min(1, pl.boost + .25); Audio2.tone(300, 'sawtooth', Audio2.ctx ? Audio2.ctx.currentTime : 0, .01, .12, .5, 1200);
       for (let i = 0; i < 14; i++) emit(pl.x, .3, pl.z, [(rnd() - .5) * 4, 1 + rnd() * 2, (rnd() - .5) * 4], .1, [.4, 1.6, 3, 1], .5, 1);
     }
   }

@@ -61,7 +61,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #rcLines{margin-top:10px;border-top:1px dashed #d5d8de;padding-top:8px;display:grid;gap:3px}#rcLines div{display:flex;justify-content:space-between;font:600 13px var(--f);color:#555}#rcLines b{color:#111}
 #coach{position:absolute;left:calc(16px + var(--sl));right:calc(16px + var(--sr));bottom:calc(176px + var(--sb));max-width:400px;margin:0 auto;display:flex;align-items:center;gap:8px;background:rgba(14,16,22,.92);border:2px solid #ffc531;border-radius:16px;padding:10px 6px 10px 14px;font:600 14px/1.4 var(--f);opacity:0;visibility:hidden;transition:opacity .25s,visibility .25s}
 #coach.show{opacity:1;visibility:visible}#coach.up{bottom:calc(372px + var(--sb))}#coach b{color:#ffc531}#coachT{flex:1}#coachX{width:40px;height:40px;border:0;background:none;color:#aab3c5;font:700 14px var(--f);flex:none}
-#pop{position:absolute;left:0;right:0;top:46%;text-align:center;font:italic 900 19px var(--f);color:#7fdbff;text-shadow:0 2px 8px rgba(0,0,0,.8);opacity:0}#pop.go{animation:pop 1.3s ease-out}
+#pop{position:absolute;left:0;right:0;top:46%;text-align:center;font:italic 900 19px var(--f);color:#7fdbff;text-shadow:0 2px 8px rgba(0,0,0,.8);opacity:0}#pop.bad{color:#ff8f6b}#pop.go{animation:pop 1.3s ease-out}
 @keyframes pop{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1.08)}25%{transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 @keyframes pulse{50%{box-shadow:0 0 0 8px rgba(255,197,49,.55)}}#accept.pulse{animation:pulse 1.1s infinite}
 #slide{display:none;position:relative;width:158px;height:68px;border-radius:36px;border:2px solid rgba(255,255,255,.55);background:rgba(20,24,32,.4);align-items:center;justify-content:space-between;padding:0 14px;pointer-events:auto;touch-action:none}
@@ -83,6 +83,10 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #speedo{position:absolute;left:calc(22px + var(--sl));bottom:calc(100px + var(--sb));width:110px;text-align:center;text-shadow:0 2px 6px #000}
 #speedo b{font:900 30px var(--f);display:block;line-height:1}#speedo span{font:600 11px var(--f);opacity:.85}
 #speedo .xp{width:80px;margin:5px auto 0}#speedo .xp i{background:#7fdbff}
+.veh img{width:88px;height:56px;flex:none;border-radius:10px;background:radial-gradient(circle at 50% 40%,#3a4456,#1f2531)}.veh>div{flex:1;min-width:0}
+#cityName.rush{opacity:1;color:#ffb02e;font-weight:800;font-size:12px;background:rgba(20,24,32,.72);border-radius:10px;padding:3px 9px;width:max-content;margin-left:-2px}
+.xp.wide2{width:100%;margin-top:6px}.medal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:900 15px var(--f);color:#14161c;background:#333a47;flex:none}.m0{color:#7a8396}.m1{background:#d08a4e}.m2{background:#c9d2de}.m3{background:#ffc531}.m4{background:#8fe6ff}
+#goal{display:block;width:min(300px,80vw);margin:0;padding:10px 14px;border-radius:16px;border:1px solid rgba(255,197,49,.5);background:rgba(10,12,18,.7);color:#fff;text-align:left}#goal small{display:block;font:800 10px var(--f);letter-spacing:1.5px;color:#ffc531}#goal b{display:block;font:800 15px var(--f);margin-top:3px}#goal span{display:block;font:600 12px var(--f);color:#c3cad8;margin-top:2px}#goal .xp{width:100%;margin-top:7px}
 #hp{font:800 11px var(--f);margin-top:3px;color:#ffb347}
 #alt{display:none;font:800 13px var(--f);margin-top:4px}
 .flying #alt{display:block}.flying #mini,.flying #btnCam,.flying #bH{display:none}
@@ -143,7 +147,7 @@ body.paused #hud{display:none}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s;z-index:30}
 #loading{position:fixed;inset:0;background:#0b0d12;display:grid;place-items:center;font:800 14px var(--f);letter-spacing:3px;z-index:40;transition:opacity .5s}
 .demo *{transition:none!important}
-@media (max-width:359px){.cb{width:54px;height:54px}#ctrlL{gap:6px}#bH{right:calc(142px + var(--sr));width:42px;height:42px}#bN{width:46px;height:46px}#slide{width:118px;height:58px}#slideK{width:46px;height:46px;margin:-23px 0 0 -23px}#obj{font-size:12px}#nav{font-size:13px;padding:4px 10px 4px 7px}#timer{font-size:14px;padding:3px 10px}}
+@media (max-width:359px){.veh{gap:8px;padding:9px}.veh img{width:60px;height:40px}.cb{width:54px;height:54px}#ctrlL{gap:6px}#bH{right:calc(142px + var(--sr));width:42px;height:42px}#bN{width:46px;height:46px}#slide{width:118px;height:58px}#slideK{width:46px;height:46px;margin:-23px 0 0 -23px}#obj{font-size:12px}#nav{font-size:13px;padding:4px 10px 4px 7px}#timer{font-size:14px;padding:3px 10px}}
 @media (max-height:560px){#title h1{font-size:46px}#menuBtns{margin-top:16px}}
 /* Phone held sideways: short and wide. Keep the play area clear in the middle, controls in the thumb corners,
    info along the top edge, and the order card between the two thumb clusters. Insets cover the notch side. */
@@ -174,7 +178,8 @@ body.paused #hud{display:none}
 #slide{width:140px;height:64px}.slide #offer,.slide #receipt{left:calc(168px + var(--sl))}
 #joy{width:124px;height:124px;bottom:calc(16px + var(--sb))}
 .onfoot #bE{bottom:calc(30px + var(--sb))}
-#title h1,#end h1{font-size:44px}#title p{margin-top:8px}
+#title h1,#end h1{font-size:44px}#title p{margin-top:8px}#title h1 br{display:none}#title h1 em{margin-left:.22em}
+#menuBtns{gap:8px}.mrow{max-width:min(660px,94vw);gap:6px}.mrow button{padding:8px 11px;font-size:12px}#mCancel{padding:7px 14px}#play{padding:12px 48px}#goal{padding:7px 14px;width:min(360px,70vw)}#goal .xp{margin-top:5px}
 #end .stats{margin-top:12px}#end .tags{margin-top:10px;max-width:520px}
 #panel{top:calc(10px + var(--st));bottom:calc(10px + var(--sb));width:min(88vw,600px)}
 #panel .ph{padding:10px 16px 6px;font-size:18px}
@@ -217,6 +222,7 @@ body.paused #hud{display:none}
 </div>
 <div id="title"><h1>DELIVERY<br><em>RUSH</em></h1><p id="tag">A planet-wide delivery career</p>
   <div id="menuBtns"><button id="play">RIDE</button>
+    <button id="goal" style="display:none"><small>NEXT GOAL</small><b id="goalT"></b><span id="goalS"></span><div class="xp"><i id="goalB"></i></div></button>
     <div class="mrow"><button id="mDaily">Daily reward</button><button id="mGarage">Garage</button><button id="mDepots">Depots</button><button id="mMap">World Map</button><button id="mCareer">Career</button><button id="mSettings">Settings</button><button id="mHelp">How to play</button></div><button id="mCancel" style="display:none">Cancel order</button></div></div>
 <div id="end"><h1>DELIVERY<br><em>RUSH</em></h1><p>Built entirely in code by Claude</p>
   <div class="stats"><div><b id="eCash">₹0</b>earned</div><div><b id="eTime">0:00</b>delivery time</div><div><b>12</b>cities</div></div>
@@ -235,6 +241,7 @@ body.paused #hud{display:none}
 <script src="js/foot.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/economy.js"></script>
+<script src="js/thrills.js"></script>
 <script src="js/music.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
