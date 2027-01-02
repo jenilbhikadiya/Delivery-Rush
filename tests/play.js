@@ -89,6 +89,15 @@ const TESTS = {
       pl.x = G.target[0]; pl.z = G.target[1]; pl.v = 0; for (let i = 0; i < 20 && G.state !== 'deliver'; i++) ff(.5); crash(1, 'car'); return [a, G.state, G.order.fresh]; });
     ok(r[0] === 100 && r[1] === 'deliver' && r[2] < 90, r.join()); return g;
   },
+  async 'style tips, rush hour, medals and the next goal'() {
+    const g = await open('time=noon&weather=clear', { ...VETERAN, rank: 5, cash: 9000, owned: ['scooter'], mastery: { chaipur: 9, nowhere: 5, dunes: 'x' } }); await g.p.click('#goal'); await g.p.evaluate(() => onAndroidBack()); await g.p.click('#play');
+    const r = await g.p.evaluate(() => {
+      ff(4); G.contracts = []; ensureContracts(); G.order = null; G.state = 'idle'; startOffer(); accept(); G.t = RUSH.next; ff(.1); const rush = RUSH.on(); G.order = null; G.state = 'idle'; startOffer(); accept(); const o = G.order, early = styleTip(.1);
+      G.state = 'deliver'; G.timer = 60; setLeg(o.to); for (let i = 0; i < 40; i++) styleTip(.1); const cap = o.style === Math.round(o.pay * .5); crash(1, 'car'); const left = o.style;
+      o.fresh = 100; const cash = G.cash; completeDelivery(); const medal = medalOf('chaipur'), paid = G.cash - cash; save(); const s = Store.load(); ff(3); hud(); return { rush, offer: o.rush, early, cap, half: left === Math.floor(Math.round(o.pay * .5) / 2), medal, paidAll: paid >= o.pay + left + 1000, saved: s.mastery.chaipur === 10 && !('nowhere' in s.mastery) && !('dunes' in s.mastery), hud: $('cityName').textContent.startsWith('Rush hour') };
+    });
+    ok(r.rush && r.offer && r.early === 0 && r.cap && r.half && r.medal === 1 && r.paidAll && r.saved && r.hud, JSON.stringify(r)); await g.p.evaluate(() => { ff(125); ok2 = RUSH.on(); }); ok(await g.p.evaluate(() => ok2) === false, 'rush hour never ends'); return g;
+  },
   async 'fly to another city'() {
     const g = await open('time=noon', VETERAN); await g.p.click('#play');
     await g.p.evaluate(() => { ff(4); G.offer = null; G.state = 'idle'; startFlight(CITIES[3], null); G.auto = true; ff(3); step(1 / 60); ff(200); G.auto = false; step(1 / 60); });

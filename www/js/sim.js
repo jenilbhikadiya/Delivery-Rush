@@ -265,7 +265,7 @@ function updFallen(dt) {
 }
 function crash(k, what, cx, cz) {
   G.close = 0; pl.crashCd = .8; pl.hurt = Math.max(pl.hurt, k); pl.shake = Math.max(pl.shake, k);
-  Audio2.crash(k);
+  Audio2.crash(k); dropTips();
   hurtOrder(k * (G.order && G.order.fragile ? 45 : 18));
   for (let i = 0; i < 18 * k + 4; i++) emit(pl.x + Math.cos(pl.h), .8, pl.z + Math.sin(pl.h), [(rnd() - .5) * 8, rnd() * 5, (rnd() - .5) * 8], .08, [3, 2, .8, 1], .5 + rnd() * .3, 1, 0, 1);
   G.stats.crashes++;
