@@ -20,7 +20,7 @@ function dropTips() {
 function updStyle(dt) { // every 150 m ridden at speed without a crash
   const o = G.order; if (!o || G.state !== 'deliver' || FOOT.on || pl.fallen > 0 || pl.v < 6) return;
   o.clean = (o.clean || 0) + pl.v * dt; if (o.clean < CLEAN_M) return;
-  o.clean -= CLEAN_M; const n = styleTip(.04); if (n) showPop('Clean ride  +' + money(n) + ' tip');
+  o.clean -= CLEAN_M; const n = styleTip(.04); if (n) { showPop('Clean ride  +' + money(n) + ' tip'); bumpContract('clean'); }
 }
 
 // ---------------- rush hour ----------------

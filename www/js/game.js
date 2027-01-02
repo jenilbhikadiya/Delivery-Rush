@@ -105,9 +105,15 @@ function makeOffer() {
     let to = null; for (let k = 0; k < 40; k++) { const s = pickSpot(80, o.from); const d = Math.abs(s[0] - o.from[0]) + Math.abs(s[1] - o.from[1]); if (d < maxD) { to = s; break; } }
     o.to = to || pickSpot(60, o.from);
     const d = Math.abs(o.to[0] - o.from[0]) + Math.abs(o.to[1] - o.from[1]); o.d = d;
+    // now and then one trip serves two customers
+    if ((type === 'food' || type === 'parcel') && G.rank >= 3 && G.tut >= 5 && !DEMO && !o.express && !vs.maxDist && rnd() < .25) {
+      for (let k = 0; k < 20 && !o.to2; k++) { const s = pickSpot(90, o.to); if (Math.abs(s[0] - o.to[0]) + Math.abs(s[1] - o.to[1]) < 450) o.to2 = s; }
+      if (o.to2) { o.cust2 = pick(CUSTOMERS.filter(c => c !== o.cust)); o.d2 = Math.abs(o.to2[0] - o.to[0]) + Math.abs(o.to2[1] - o.to[1]); o.time2 = (o.d2 / 8.5 + 25) * (1 + .08 * ((G.upg[G.veh] || {}).bag || 0)); }
+    }
+    const all = d + (o.to2 ? o.d2 + 250 : 0); // the extra stop pays like 250 m more
     const base = { food: [40, .12], parcel: [70, .16], bulk: [180, .32], freight: [450, .65] }[type];
-    o.pay = Math.round((base[0] + d * base[1]) * rankMult() * cityMult() * depotPay(G.city) * medalPay(G.city) * (RUSH.on() ? RUSH.pay : 1) * (o.express ? 1.6 : 1) * (o.fragile ? 1.3 : 1) / 5) * 5;
-    o.xp = Math.round((30 + d / 9) * (o.express ? 1.4 : 1) * (type === 'freight' ? 1.6 : type === 'bulk' ? 1.3 : 1));
+    o.pay = Math.round((base[0] + all * base[1]) * rankMult() * cityMult() * depotPay(G.city) * medalPay(G.city) * (RUSH.on() ? RUSH.pay : 1) * (o.express ? 1.6 : 1) * (o.fragile ? 1.3 : 1) / 5) * 5;
+    o.xp = Math.round((30 + all / 9) * (o.express ? 1.4 : 1) * (type === 'freight' ? 1.6 : type === 'bulk' ? 1.3 : 1));
     o.time = d / (type === 'freight' ? 7 : 8.5) + 30; if (o.express) o.time *= .68;
     o.time *= 1 + .08 * ((G.upg[G.veh] || {}).bag || 0);
     o.pickT = (Math.abs(o.from[0] - pl.x) + Math.abs(o.from[1] - pl.z)) / 8.5 + 25;
@@ -173,12 +179,19 @@ function updGame(dt) {
           return;
         }
         G.state = 'deliver'; G.timer = G.order.time; setLeg(G.order.to); buzz(35); toast('ORDER PICKED UP<small>Deliver to ' + G.order.cust + '</small>'); ev('picked'); Audio2.ding();
-      } else completeDelivery();
+      } else if (G.order.to2) nextStop(); else completeDelivery();
     }
   }
 }
 function starsFor(o, late) {
   let s = 5; if (late) s -= late > 30 ? 2 : 1; if (o.fresh < 85) s--; if (o.fresh < 60) s--; if (o.fresh < 35) s--; return clamp(s, 1, 5);
+}
+// first of two customers served: same trip, next address. A new object, so the first customer knows they are done.
+function nextStop() {
+  const o = G.order, done = o.cust, left = G.timer;
+  G.order = { ...o, to: o.to2, to2: null, cust: o.cust2, d: o.d2, dropName: 'Customer · ' + o.cust2, second: 1 };
+  G.state = 'deliver'; G.timer = left + o.time2; G.order.time = Math.max(G.timer, o.time2); setLeg(G.order.to);
+  toast('STOP 1 OF 2 DONE<small>' + done + ' is happy. Next: ' + o.cust2 + '</small>'); buzz([30, 40]); Audio2.ding(1.1);
 }
 function completeDelivery() {
   const o = G.order; const late = Math.max(0, -G.timer); const stars = starsFor(o, late);
@@ -234,10 +247,15 @@ const CONTRACT_TYPES = [
   { k: 'express', f: n => `Deliver ${n} express orders`, n: () => 1 + ((rnd() * 3) | 0), rank: 5 },
   { k: 'cycle', f: n => `Deliver ${n} orders by cycle`, n: () => 2 + ((rnd() * 3) | 0) },
   { k: 'bulk', f: n => `Deliver ${n} van or truck loads`, n: () => 1 + ((rnd() * 3) | 0), rank: 16 },
+  { k: 'two', f: n => `Finish ${n} two-stop orders`, n: () => 1 + ((rnd() * 2) | 0), rank: 3 },
+  { k: 'rush', f: n => `Deliver ${n} rush hour orders`, n: () => 1 + ((rnd() * 3) | 0), rank: 2 },
+  { k: 'close', f: n => `Make ${n} close calls`, n: () => 6 + ((rnd() * 7) | 0), rank: 2 },
+  { k: 'clean', f: n => `Earn ${n} clean ride tips`, n: () => 6 + ((rnd() * 7) | 0) },
   { k: 'air', f: n => `Fly ${n} air cargo runs`, n: () => 1, rank: 6 },
 ];
 // 'earn' contracts count money, not deliveries, so their reward is a share of the goal
 function contractReward(k, n) {
+  if (k === 'close' || k === 'clean') n /= 4; // several in one delivery
   if (k === 'earn') return { cash: Math.max(100, Math.round(n * .25 / 10) * 10), xp: Math.round(150 * (1 + G.rank * .02)) };
   return { cash: Math.round((150 + n * 120) * rankMult() * cityMult() / 10) * 10, xp: Math.round((60 + n * 30) * (1 + G.rank * .02)) };
 }
@@ -252,7 +270,12 @@ function contractProgress(d) {
     if (c.k === 'deliver') c.p++; else if (c.k === 'perfect' && d.stars === 5) c.p++; else if (c.k === 'earn') c.p += d.total;
     else if (c.k === 'rain' && W.rain > .3) c.p++; else if (c.k === 'night' && LIGHT.night > .5) c.p++; else if (c.k === 'express' && G.order && G.order.express) c.p++;
     else if (c.k === 'cycle' && d.veh === 'cycle') c.p++; else if (c.k === 'bulk' && (d.type === 'bulk' || d.type === 'freight')) c.p++; else if (c.k === 'air' && d.type === 'air') c.p++;
+    else if (c.k === 'two' && G.order && G.order.second) c.p++; else if (c.k === 'rush' && G.order && G.order.rush) c.p++;
   }
+  finishContracts();
+}
+function bumpContract(k) { let hit = 0; for (const c of G.contracts) if (c.k === k) { c.p++; hit = 1; } if (hit) finishContracts(); } // progress made while riding
+function finishContracts() {
   const done = G.contracts.filter(c => c.p >= c.n);
   for (const c of done) { G.cash += c.cash; G.xpGain(c.xp); toastLater(`CONTRACT COMPLETE<small>${c.label} · +${money(c.cash)} · +${c.xp} XP</small>`, () => Audio2.levelUp()); }
   G.contracts = G.contracts.filter(c => c.p < c.n); ensureContracts();
@@ -345,11 +368,11 @@ const UI = {
   closePanel() { $('panel').classList.add('hide'); this.badges(); },
   showOffer(o) {
     const ty = { food: 'FOOD ORDER', parcel: 'PARCEL', bulk: 'BULK LOAD', freight: 'FREIGHT', air: 'AIR CARGO ✈' }[o.type];
-    $('ofType').textContent = ty + (o.rush ? ' · RUSH HOUR' : '') + (o.express ? ' · EXPRESS' : '') + (o.fragile ? ' · FRAGILE' : '');
+    $('ofType').textContent = ty + (o.to2 ? ' · 2 STOPS' : '') + (o.rush ? ' · RUSH HOUR' : '') + (o.express ? ' · EXPRESS' : '') + (o.fragile ? ' · FRAGILE' : '');
     $('ofRest').textContent = o.rest.name; $('ofIco').textContent = o.type === 'air' ? '✈' : o.rest.name[0]; $('ofItems').textContent = o.rest.items; $('ofPay').textContent = money(o.pay);
     const km = m => m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km', pk = o.type === 'air' ? 0 : Math.abs(o.from[0] - pl.x) + Math.abs(o.from[1] - pl.z);
     $('ofPick').textContent = 'Pickup ' + km(o.type === 'air' ? Math.hypot(o.from[0] - pl.x, o.from[1] - pl.z) : pk);
-    $('ofDrop').textContent = o.type === 'air' ? 'Flight ' + Math.round(o.km).toLocaleString() + ' km' : 'Drop ' + km(o.d);
+    $('ofDrop').textContent = o.type === 'air' ? 'Flight ' + Math.round(o.km).toLocaleString() + ' km' : 'Drop ' + km(o.d) + (o.to2 ? ' + ' + km(o.d2) : '');
     $('ofKg').textContent = o.kg >= 1000 ? (o.kg / 1000).toFixed(1) + ' t' : o.kg.toFixed(o.kg < 10 ? 1 : 0) + ' kg';
   },
   flightStart() { toast('TAKE OFF<small>Fly through the rings to ' + FL.to.name + '</small>'); },
@@ -362,7 +385,8 @@ const UI = {
       if (v.rental) continue;
       const own = G.owned.includes(v.id), lock = G.rank < v.rank;
       let btn = own ? (v.kind === 'plane' ? '<span class="tag">Owned · use from airport</span>' : cur === v.id ? (FOOT.on || pl.rental ? `<button data-use="${v.id}">Bring here</button>` : '<span class="tag on">In use</span>') : `<button data-use="${v.id}">Use</button>`) : lock ? `<span class="tag">Rank ${v.rank}</span>` : `<button data-buy="${v.id}" ${G.cash < v.cost ? 'disabled' : ''}>${money(v.cost)}</button>`;
-      h += `<div class="item ${lock ? 'locked' : ''}"><div><b>${v.name}</b><small>${v.desc}<br>Top ${Math.round(v.top * 3.6)} km/h · carries ${v.maxKg >= 1000 ? v.maxKg / 1000 + ' t' : v.maxKg + ' kg'}</small></div>${btn}</div>`;
+      const pic = vehicleThumb(v);
+      h += `<div class="item veh ${lock ? 'locked' : ''}">${pic ? `<img src="${pic}" alt="">` : ''}<div><b>${v.name}</b><small>${v.desc}<br>Top ${Math.round(v.top * 3.6)} km/h · carries ${v.maxKg >= 1000 ? v.maxKg / 1000 + ' t' : v.maxKg + ' kg'}</small></div>${btn}</div>`;
     }
     const vu = G.upg[cur] || {}; const tc = TIERCOST[cur] || 1;
     const dm = Math.round(G.dmg[cur] || 0), rep = Math.round(dm * 12 * tc / 10) * 10;
@@ -488,7 +512,7 @@ function drawMap(x, cx, cy, Rr, sc, round) {
   for (const r of CITY.rests) { x.fillStyle = 'rgba(255,138,61,.6)'; x.beginPath(); x.arc(r.target[0], r.target[1], 3.5 / sc, 0, 7); x.fill(); }
   footMapPins(x, sc);
   const o = G.order || G.offer;
-  if (o && ['offer', 'pickup', 'picking'].includes(G.state)) pin(o.from, '#ff8a3d'); if (o && o.type !== 'air' && ['offer', 'pickup', 'picking', 'deliver', 'dropping'].includes(G.state)) pin(o.to, '#4cd964');
+  if (o && ['offer', 'pickup', 'picking'].includes(G.state)) pin(o.from, '#ff8a3d'); if (o && o.type !== 'air' && ['offer', 'pickup', 'picking', 'deliver', 'dropping'].includes(G.state)) pin(o.to, '#4cd964'); if (o && o.to2) pin(o.to2, '#a6e9b2');
   x.restore(); x.save(); x.translate(cx, cy); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -9); x.lineTo(7, 7); x.lineTo(0, 3); x.lineTo(-7, 7); x.closePath(); x.fill(); x.strokeStyle = '#1a6dff'; x.lineWidth = 2; x.stroke(); x.restore();
 }
 function drawPhone() {

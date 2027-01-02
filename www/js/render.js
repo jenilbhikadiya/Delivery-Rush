@@ -464,3 +464,34 @@ function drawParticles(VP, cam) {
   }
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
 }
+
+// ---------------- vehicle pictures for the Garage ----------------
+// Draws one vehicle in studio light into a small off-screen target. Kept until the paint or jacket changes.
+const THUMB = { w: 176, h: 112, key: '', img: {} };
+const THUMB_VIEW = { two: [3.4, .8], van: [6.6, 1.05], truck: [11.5, 1.5], plane: [30, 2.2] }; // distance, height of the centre
+function vehicleThumb(v) { // the Garage must open even if the picture fails
+  try { return drawThumb(v); } catch (e) { console.error(e); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return ''; }
+}
+function drawThumb(v) {
+  const key = G.paint + G.jacket; if (THUMB.key !== key) { THUMB.key = key; THUMB.img = {}; }
+  if (THUMB.img[v.id]) return THUMB.img[v.id];
+  if (window.GL_LOST || !R.progs || !PLAYER_MESH[v.id]) return '';
+  computeLighting(); // may not have run yet
+  const S2 = 2, w = THUMB.w * S2, h = THUMB.h * S2, tex = tex2D(w, h, RGBA8), depth = rbuf(w, h, gl.DEPTH_COMPONENT24, 0), f = fbo(tex, depth), px = new Uint8Array(w * h * 4);
+  const [dist, cy] = THUMB_VIEW[v.kind === 'two' ? 'two' : v.id] || THUMB_VIEW.van, eye = [dist * .8, cy + dist * .3, dist * .62];
+  const VP = M4.mul(M4.persp(.62, w / h, .1, 200), camera(eye, [0, cy, 0]).view);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, w, h); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.colorMask(true, true, true, true);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const u = worldUniforms(VP, ID, eye, false);
+  for (const [k, x] of [['uNight', 0], ['uRain', 0], ['uWet', 0], ['uFlash', 0], ['uFogD', 0], ['uCarLights', 0], ['uShadowK', 0], ['uReflOn', 0], ['uLamps', 0], ['uHdr', .5]]) gl.uniform1f(u[k], x);
+  for (const [k, x] of [['uKeyDir', V.norm([.5, .8, .6])], ['uKeyCol', [2.1, 2, 1.9]], ['uSkyAmb', [.55, .6, .7]], ['uGndAmb', [.3, .3, .32]], ['uZenith', [.35, .5, .8]], ['uHorizon', [.8, .85, .9]]]) gl.uniform3fv(u[k], x);
+  gl.uniform1i(u.uNL, 0); drawM(PLAYER_MESH[v.id], ID);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(tex); gl.deleteRenderbuffer(depth.rb);
+  const big = document.createElement('canvas'), c = document.createElement('canvas'); big.width = w; big.height = h; c.width = THUMB.w; c.height = THUMB.h;
+  const bx = big.getContext('2d'), im = bx.createImageData(w, h), lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) { const x = i / 255 * 2; lut[i] = 255 * Math.pow(Math.min(1, x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14)), 1 / 2.2); } // same curve as the game picture
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = ((h - 1 - y) * w + x) * 4, b = (y * w + x) * 4; im.data[b] = lut[px[a]]; im.data[b + 1] = lut[px[a + 1]]; im.data[b + 2] = lut[px[a + 2]]; im.data[b + 3] = px[a + 3]; }
+  bx.putImageData(im, 0, 0); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, THUMB.w, THUMB.h);
+  return THUMB.img[v.id] = c.toDataURL();
+}
