@@ -643,7 +643,9 @@ function boot() {
     requestAnimationFrame(loop);
   }
   $('loading').classList.add('hide');
-  if (!DEMO && G.mode === 'menu' && dailyReady()) UI.daily();
+  if (!DEMO && G.mode === 'menu') {
+    if (dailyReady()) UI.daily(); else if (depotStored() >= depotTotal() / 4 && depotStored() > 0) UI.snack('Your depots earned ' + money(depotStored()) + ' while you were away');
+  }
 }
 // every frame is failing: start again from the saved career, but never in a reload loop
 function recover() {
