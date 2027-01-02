@@ -63,7 +63,7 @@ function sanitizeMastery(s) {
 // ---------------- next goal ----------------
 // The goal closest to done: { txt, sub, k: progress 0-1, open: panel to show }
 function nextGoal() {
-  if (G.tut < 5) return { txt: 'Make your first delivery', sub: 'Tap RIDE to start', k: 0, open: 'help' };
+  if (G.tut < 5) return { txt: 'Make your first delivery', sub: 'Tap RIDE to start', k: 0, open: 'play' };
   const L = [], can = VEHICLES.filter(v => !v.rental && v.rank <= G.rank && !G.owned.includes(v.id)).sort((a, b) => a.cost - b.cost)[0];
   if (can) L.push({ txt: (G.cash >= can.cost ? 'You can buy the ' : 'Save for the ') + can.name, sub: money(Math.min(G.cash, can.cost)) + ' of ' + money(can.cost), k: G.cash / can.cost, open: 'garage' });
   const un = [...CITIES.map(c => [c.rank, c.name, 'map']), ...VEHICLES.filter(v => !v.rental).map(v => [v.rank, v.name, 'garage'])].filter(u => u[0] > G.rank).sort((a, b) => a[0] - b[0])[0];

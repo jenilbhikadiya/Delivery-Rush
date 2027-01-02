@@ -60,6 +60,10 @@ const TESTS = {
     ok(await g.p.evaluate(() => G.state) === 'offer', 'the first offer must wait for the player'); await g.p.click('#accept');
     ok(await g.p.evaluate(drive, 200) >= 1, 'no delivery'); ok(await g.p.evaluate(() => G.tut) === 5, 'guide not finished'); return g;
   },
+  async 'first goal starts the ride, depots report earnings'() {
+    let g = await open(''); await g.p.click('#goal'); ok(await g.p.evaluate(() => G.mode) === 'city', 'goal did not start the ride'); await g.close();
+    g = await open('', { ...VETERAN, depots: { chaipur: 3 }, depotT: Date.now() - 4 * 3.6e6 }); ok((await g.p.textContent('#snack')).includes('depots earned'), 'no depot message'); return g;
+  },
   async 'pause and every menu in each order state'() {
     const g = await open('time=noon', { ...VETERAN, owned: ['cycle', 'scooter'] }); await g.p.click('#play'); await g.p.evaluate(() => ff(4));
     for (const st of ['offer', 'pickup', 'picking', 'deliver', 'dropping']) {
